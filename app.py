@@ -38,7 +38,19 @@ p_a_profile = get_player_profile(player_a_name, stats_df, cluster_df, pct_df)
 p_b_profile = get_player_profile(player_b_name, stats_df, cluster_df, pct_df)
 
 # --- DASHBOARD UI ---
-st.title(f"{player_a_name} vs {player_b_name}")
+p_a_image = stats_df[stats_df['player_name'] == player_a_name]['image_url'].iloc[0] if 'image_url' in stats_df.columns else None
+p_b_image = stats_df[stats_df['player_name'] == player_b_name]['image_url'].iloc[0] if 'image_url' in stats_df.columns else None
+
+head_col1, head_col2, head_col3 = st.columns([1, 2, 1])
+with head_col1:
+    if p_a_image:
+        st.image(p_a_image, width=150)
+with head_col2:
+    st.markdown(f"<h1 style='text-align: center;'>{player_a_name} <br>vs<br> {player_b_name}</h1>", unsafe_allow_html=True)
+with head_col3:
+    if p_b_image:
+        st.image(p_b_image, width=150)
+
 col1, col2 = st.columns([1, 1])
 
 # 1. Spider Chart (Percentiles)

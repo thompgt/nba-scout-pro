@@ -1,5 +1,8 @@
 import os
 import google.generativeai as genai
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Gemini Configuration
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
@@ -14,7 +17,7 @@ def generate_scouting_report(player_a, player_b):
     if not GEMINI_API_KEY:
         return "AI Scouting Report unavailable: GEMINI_API_KEY not set."
 
-    model = genai.GenerativeModel('gemini-1.5-pro')
+    model = genai.GenerativeModel('gemini-flash-latest')
     
     # Constructing the profiles as markdown strings
     def format_profile(p):
