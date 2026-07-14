@@ -57,7 +57,7 @@ col1, col2 = st.columns([1, 1])
 with col1:
     st.subheader("Percentile Comparison")
     metrics = ['Scoring Volume', 'TS%', 'AST%', 'USG%', 'OREB%', 'DREB%', 'STL%', 'BLK%']
-    
+
     fig_spider = go.Figure()
     fig_spider.add_trace(go.Scatterpolar(
         r=[p_a_profile['percentiles'][m] for m in metrics],
@@ -77,11 +77,12 @@ with col1:
 with col2:
     st.subheader("Base Metric Comparison")
     base_metrics = ['pts', 'reb', 'ast', 'stl', 'blk']
-    
+
     def get_stats(profile, metrics, per_36):
         vals = [profile['base_stats'][m] for m in metrics]
         if per_36:
-            factor = 36 / profile['base_stats']['min']
+            minutes = profile['base_stats']['min']
+            factor = 36 / minutes if minutes else 0
             vals = [v * factor for v in vals]
         return vals
 
@@ -90,7 +91,7 @@ with col2:
         'Value': get_stats(p_a_profile, base_metrics, per_36) + get_stats(p_b_profile, base_metrics, per_36),
         'Player': [player_a_name] * len(base_metrics) + [player_b_name] * len(base_metrics)
     })
-    
+
     fig_bar = px.bar(comparison_data, x='Metric', y='Value', color='Player', barmode='group',
                      color_discrete_map={player_a_name: '#38bdf8', player_b_name: '#f472b6'},
                      template="plotly_dark", height=450)
@@ -113,7 +114,7 @@ for p_name, p_profile, col in [(player_a_name, p_a_profile, h_col1), (player_b_n
         st.write(f"**{p_name}**")
         shots = get_shot_coordinates(p_profile['base_stats']['player_id'])
         if not shots.empty:
-            fig_shot = px.density_contour(shots, x='LOC_X', y='LOC_Y', 
+            fig_shot = px.density_contour(shots, x='LOC_X', y='LOC_Y',
                                           title=f"{p_name} Shot Density",
                                           template="plotly_dark",
                                           range_x=[-250, 250], range_y=[-50, 450])
@@ -126,7 +127,7 @@ for p_name, p_profile, col in [(player_a_name, p_a_profile, h_col1), (player_b_n
 # 4. Clustering & PCA Visualization
 st.divider()
 st.subheader("League Landscape (PCA Clustering)")
-fig_pca = px.scatter(cluster_df, x='PC1', y='PC2', color='cluster_label', 
+fig_pca = px.scatter(cluster_df, x='PC1', y='PC2', color='cluster_label',
                      hover_data=['player_name'], opacity=0.4,
                      template="plotly_dark", height=600,
                      title="NBA Archetype Mapping (8 Distinct Clusters)")
