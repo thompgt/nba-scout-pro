@@ -10,9 +10,15 @@ from ai_analyst import generate_scouting_report
 st.set_page_config(page_title="NBA Scout Pro", layout="wide", initial_sidebar_state="expanded")
 
 # --- DATA LOADING ---
+MIN_GP = 10
+MIN_MPG = 10
+
 @st.cache_data
 def load_data():
     df = get_all_players_from_db()
+    # Exclude small-sample players (garbage-time/injury-shortened seasons) so they
+    # don't skew league-wide percentiles or distort the K-Means cluster centers.
+    df = df[(df['gp'] >= MIN_GP) & (df['min'] >= MIN_MPG)].reset_index(drop=True)
     pct_df = calculate_percentiles(df)
     cluster_df = run_clustering_pipeline(df)
     return df, pct_df, cluster_df
