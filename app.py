@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
 import plotly.express as px
-from database import get_all_players_from_db, get_shot_coordinates
+from database import get_all_players_from_db, get_shot_coordinates as _get_shot_coordinates
 from ml_engine import calculate_percentiles, run_clustering_pipeline, get_player_profile
 from ai_analyst import generate_scouting_report
 
@@ -22,6 +22,10 @@ try:
 except Exception as e:
     st.error(f"Failed to load data from database. Ensure Neon Postgres is connected. Error: {e}")
     st.stop()
+
+@st.cache_data
+def get_shot_coordinates(player_id):
+    return _get_shot_coordinates(player_id)
 
 # --- SIDEBAR ---
 st.sidebar.title("🏀 NBA Scout Pro")
