@@ -106,41 +106,40 @@ def fetch_and_upsert_stats(season='2023-24'):
             'STL_PCT': 'stl_pct', 'BLK_PCT': 'blk_pct', 'IMAGE_URL': 'image_url'
         })
 
-        # Upsert into Postgres
+        # Upsert into Postgres (single bulk statement instead of a per-row loop)
+        upsert_query = text("""
+            INSERT INTO player_stats (
+                player_id, player_name, team_abbreviation, gp, min, pts, reb, ast, stl, blk,
+                fg_pct, fg3_pct, ft_pct, usg_pct, ts_pct, ast_pct, oreb_pct, dreb_pct, stl_pct, blk_pct, image_url
+            ) VALUES (
+                :player_id, :player_name, :team_abbreviation, :gp, :min, :pts, :reb, :ast, :stl, :blk,
+                :fg_pct, :fg3_pct, :ft_pct, :usg_pct, :ts_pct, :ast_pct, :oreb_pct, :dreb_pct, :stl_pct, :blk_pct, :image_url
+            )
+            ON CONFLICT (player_id) DO UPDATE SET
+                player_name = EXCLUDED.player_name,
+                team_abbreviation = EXCLUDED.team_abbreviation,
+                gp = EXCLUDED.gp,
+                min = EXCLUDED.min,
+                pts = EXCLUDED.pts,
+                reb = EXCLUDED.reb,
+                ast = EXCLUDED.ast,
+                stl = EXCLUDED.stl,
+                blk = EXCLUDED.blk,
+                fg_pct = EXCLUDED.fg_pct,
+                fg3_pct = EXCLUDED.fg3_pct,
+                ft_pct = EXCLUDED.ft_pct,
+                usg_pct = EXCLUDED.usg_pct,
+                ts_pct = EXCLUDED.ts_pct,
+                ast_pct = EXCLUDED.ast_pct,
+                oreb_pct = EXCLUDED.oreb_pct,
+                dreb_pct = EXCLUDED.dreb_pct,
+                stl_pct = EXCLUDED.stl_pct,
+                blk_pct = EXCLUDED.blk_pct,
+                image_url = EXCLUDED.image_url,
+                last_updated = CURRENT_TIMESTAMP;
+        """)
         with engine.connect() as conn:
-            for _, row in final_df.iterrows():
-                upsert_query = text("""
-                    INSERT INTO player_stats (
-                        player_id, player_name, team_abbreviation, gp, min, pts, reb, ast, stl, blk,
-                        fg_pct, fg3_pct, ft_pct, usg_pct, ts_pct, ast_pct, oreb_pct, dreb_pct, stl_pct, blk_pct, image_url
-                    ) VALUES (
-                        :player_id, :player_name, :team_abbreviation, :gp, :min, :pts, :reb, :ast, :stl, :blk,
-                        :fg_pct, :fg3_pct, :ft_pct, :usg_pct, :ts_pct, :ast_pct, :oreb_pct, :dreb_pct, :stl_pct, :blk_pct, :image_url
-                    )
-                    ON CONFLICT (player_id) DO UPDATE SET
-                        player_name = EXCLUDED.player_name,
-                        team_abbreviation = EXCLUDED.team_abbreviation,
-                        gp = EXCLUDED.gp,
-                        min = EXCLUDED.min,
-                        pts = EXCLUDED.pts,
-                        reb = EXCLUDED.reb,
-                        ast = EXCLUDED.ast,
-                        stl = EXCLUDED.stl,
-                        blk = EXCLUDED.blk,
-                        fg_pct = EXCLUDED.fg_pct,
-                        fg3_pct = EXCLUDED.fg3_pct,
-                        ft_pct = EXCLUDED.ft_pct,
-                        usg_pct = EXCLUDED.usg_pct,
-                        ts_pct = EXCLUDED.ts_pct,
-                        ast_pct = EXCLUDED.ast_pct,
-                        oreb_pct = EXCLUDED.oreb_pct,
-                        dreb_pct = EXCLUDED.dreb_pct,
-                        stl_pct = EXCLUDED.stl_pct,
-                        blk_pct = EXCLUDED.blk_pct,
-                        image_url = EXCLUDED.image_url,
-                        last_updated = CURRENT_TIMESTAMP;
-                """)
-                conn.execute(upsert_query, row.to_dict())
+            conn.execute(upsert_query, final_df.to_dict(orient='records'))
             conn.commit()
         print("Stats ingestion complete.")
 
