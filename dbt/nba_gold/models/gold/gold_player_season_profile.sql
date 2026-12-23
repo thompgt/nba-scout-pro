@@ -18,6 +18,8 @@ select
     round(base.pts / nullif(base.gp, 0), 2)                      as pts_pg,
     round(base.reb / nullif(base.gp, 0), 2)                      as reb_pg,
     round(base.ast / nullif(base.gp, 0), 2)                      as ast_pg,
+    round(base.stl / nullif(base.gp, 0), 2)                      as stl_pg,
+    round(base.blk / nullif(base.gp, 0), 2)                      as blk_pg,
     round(100.0 * base.pts / nullif(adv.poss, 0), 2)             as pts_per100,
     round(100.0 * base.reb / nullif(adv.poss, 0), 2)             as reb_per100,
     round(100.0 * base.ast / nullif(adv.poss, 0), 2)             as ast_per100,
