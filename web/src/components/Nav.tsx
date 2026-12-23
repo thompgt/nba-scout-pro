@@ -19,7 +19,7 @@ export default function Nav() {
             key={t.href}
             href={t.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-lg px-3 py-1.5 font-medium transition ${
+            className={`whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition ${
               active ? "bg-slate-800 text-slate-100" : "text-slate-400 hover:text-slate-200"
             }`}
           >

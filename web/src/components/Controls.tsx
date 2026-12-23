@@ -25,7 +25,7 @@ export default function Controls({ seasons, players, season, a, b }: Props) {
 
   return (
     <div
-      className={`grid gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:grid-cols-3 ${pending ? "opacity-60" : ""}`}
+      className={`grid gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 md:grid-cols-[9rem_1fr_1fr] ${pending ? "opacity-60" : ""}`}
       aria-busy={pending}
     >
       <label className="flex flex-col gap-1 text-xs font-medium text-slate-400">

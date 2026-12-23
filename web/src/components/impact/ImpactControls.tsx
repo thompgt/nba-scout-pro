@@ -24,7 +24,7 @@ export default function ImpactControls({ seasons, teams, players, season, team, 
 
   return (
     <div
-      className={`grid gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:grid-cols-[10rem_10rem_1fr] ${pending ? "opacity-60" : ""}`}
+      className={`grid gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 md:grid-cols-[9rem_10rem_1fr] ${pending ? "opacity-60" : ""}`}
       aria-busy={pending}
     >
       <label className="flex flex-col gap-1 text-xs font-medium text-slate-400">
