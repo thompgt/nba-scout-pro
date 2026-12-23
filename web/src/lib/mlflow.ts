@@ -5,7 +5,7 @@ import { connection } from "next/server";
 
 /**
  * Read-only access to the pipeline's local MLflow store (`lake/mlflow.db`, written by pipeline/tracking.py).
- * A developer tool: enabled in `next dev`, or anywhere with NBA_MODELS_TAB=1. It reads the SQLite file
+ * A developer tool: enabled in `next dev`, or anywhere with NEXT_PUBLIC_MODELS_TAB=1. It reads the SQLite file
  * directly with Node's built-in driver, so no MLflow server needs to run. Queries are fixed SQL with bound
  * parameters only.
  */
@@ -13,11 +13,12 @@ export const EXPERIMENT = "nba-scout-gold";
 export const REGISTERED_MODEL = "nba-archetypes";
 
 export function modelsTabEnabled(): boolean {
-  return process.env.NODE_ENV !== "production" || process.env.NBA_MODELS_TAB === "1";
+  return process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_MODELS_TAB === "1";
 }
 
 export function mlflowDbPath(): string {
-  return path.resolve(process.env.NBA_MLFLOW_DB ?? path.join(process.cwd(), "..", "lake", "mlflow.db"));
+  // Runtime path chosen by the developer, not a bundled asset: keep Turbopack from tracing it.
+  return path.resolve(/*turbopackIgnore: true*/ process.env.NBA_MLFLOW_DB ?? path.join(process.cwd(), "..", "lake", "mlflow.db"));
 }
 
 export type ModelKind = "archetypes" | "true_impact";
