@@ -8,9 +8,9 @@ export type SweepRow = { k: number } & Record<string, number>;
 /** Silhouette score for every cluster count from the latest run of each season; the dashed line is the k in use. */
 export default function KSweep({ rows, seasons, chosen }: { rows: SweepRow[]; seasons: string[]; chosen: number | null }) {
   return (
-    <div className="h-56">
+    <div className="h-64">
       <ResponsiveContainer>
-        <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 16, left: 0 }}>
+        <LineChart data={rows} margin={{ top: 16, right: 12, bottom: 16, left: 0 }}>
           <CartesianGrid stroke="#1e293b" />
           <XAxis dataKey="k" type="number" domain={["dataMin", "dataMax"]} allowDecimals={false} tick={{ fill: "#64748b", fontSize: 11 }}
                  label={{ value: "Number of clusters (k)", position: "insideBottom", offset: -8, fill: "#64748b", fontSize: 11 }} />
@@ -21,7 +21,7 @@ export default function KSweep({ rows, seasons, chosen }: { rows: SweepRow[]; se
             labelFormatter={(k) => `k = ${k}`}
             formatter={(v) => (typeof v === "number" ? v.toFixed(3) : String(v))}
           />
-          <Legend verticalAlign="top" wrapperStyle={{ fontSize: 11 }} />
+          <Legend verticalAlign="bottom" wrapperStyle={{ fontSize: 11, paddingTop: 20 }} />
           {seasons.map((s, i) => (
             <Line key={s} dataKey={s} name={s} stroke={SEASON_COLORS[i % SEASON_COLORS.length]} strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
           ))}

@@ -14,8 +14,8 @@ export default function MetricTrend({ rows, seasons, digits = 3 }: { rows: Trend
         <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="#1e293b" />
           <XAxis dataKey="label" tick={{ fill: "#64748b", fontSize: 10 }} interval="preserveStartEnd" />
-          <YAxis tick={{ fill: "#64748b", fontSize: 11 }} width={44} domain={["auto", "auto"]}
-                 tickFormatter={(v: number) => v.toFixed(Math.min(digits, 2))} />
+          <YAxis tick={{ fill: "#64748b", fontSize: 11 }} width={52} domain={["auto", "auto"]}
+                 tickFormatter={(v: number) => v.toFixed(Math.abs(v) >= 100 ? 0 : digits)} />
           <Tooltip
             contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 8, fontSize: 12 }}
             formatter={(v) => (typeof v === "number" ? v.toFixed(digits) : String(v))}

@@ -52,13 +52,27 @@ export type MlflowData =
 
 type Row = Record<string, unknown>;
 
+/** Node's built-in SQLite driver, loaded without its one-time "experimental" warning (shown as an error by the dev overlay). */
+async function loadSqlite() {
+  const emit = process.emitWarning;
+  process.emitWarning = ((w: string | Error, ...rest: unknown[]) => {
+    if (String(w).includes("SQLite is an experimental feature")) return;
+    return (emit as (...a: unknown[]) => void).call(process, w, ...rest);
+  }) as typeof process.emitWarning;
+  try {
+    return await import("node:sqlite");
+  } finally {
+    process.emitWarning = emit;
+  }
+}
+
 export async function getMlflowData(): Promise<MlflowData> {
   await connection(); // the local file changes between pipeline runs: always read it at request time
   const dbPath = mlflowDbPath();
   if (!existsSync(dbPath)) {
     return { available: false, dbPath, reason: "No MLflow store yet. Run the pipeline (python -m pipeline gold) to create it." };
   }
-  const { DatabaseSync } = await import("node:sqlite");
+  const { DatabaseSync } = await loadSqlite();
   const db = new DatabaseSync(dbPath, { readOnly: true });
   try {
     const exp = db.prepare("select experiment_id from experiments where name = ? and lifecycle_stage = 'active'").get(EXPERIMENT) as Row | undefined;
