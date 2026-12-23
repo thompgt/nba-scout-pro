@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Callable
 
@@ -84,16 +84,44 @@ def write_bronze(settings: Settings, endpoint: str, season: str, df: pd.DataFram
     return out
 
 
-def ingest_season(settings: Settings, season: str) -> dict[str, Path]:
+def ingest_season(settings: Settings, season: str) -> dict[str, Path] | None:
+    """Land every endpoint for one season. Returns None (and writes nothing) if the season has no data yet,
+    e.g. a season that has not tipped off."""
     validate_season(season)
-    written = {}
+    frames = {}
     for name, fetch in ENDPOINTS.items():
         df = _with_retries(lambda: fetch(season), f"{name}[{season}]")
-        if df.empty:
-            raise RuntimeError(f"{name}[{season}] returned no rows")
-        written[name] = write_bronze(settings, name, season, df)
         time.sleep(POLITE_DELAY_S)
-    return written
+        if df.empty:
+            log.info("%s has no %s data; skipping season", season, name)
+            return None
+        frames[name] = df
+    return {name: write_bronze(settings, name, season, df) for name, df in frames.items()}
+
+
+def season_for(d: date) -> str:
+    """NBA seasons start in October: Oct 2026 -> '2026-27', Mar 2027 -> '2026-27'."""
+    start = d.year if d.month >= 10 else d.year - 1
+    return f"{start}-{(start + 1) % 100:02d}"
+
+
+def previous_season(season: str) -> str:
+    start = int(validate_season(season)[:4]) - 1
+    return f"{start}-{(start + 1) % 100:02d}"
+
+
+def ingest_recent(settings: Settings, wanted: int = 2, max_lookback: int = 4, today: date | None = None) -> list[str]:
+    """Ingest the `wanted` most recent seasons that actually have data, walking back from the current one."""
+    season, ingested = season_for(today or date.today()), []
+    for _ in range(wanted + max_lookback):
+        if len(ingested) == wanted:
+            break
+        if ingest_season(settings, season) is not None:
+            ingested.append(season)
+        season = previous_season(season)
+    if not ingested:
+        raise RuntimeError("No season with data found")
+    return ingested
 
 
 def latest_bronze(settings: Settings, endpoint: str, season: str) -> Path:

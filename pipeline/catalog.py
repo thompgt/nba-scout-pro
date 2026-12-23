@@ -22,7 +22,7 @@ def get_catalog(settings: Settings) -> Catalog:
     catalog = SqlCatalog(
         settings.catalog_name,
         uri=f"sqlite:///{settings.catalog_db.as_posix()}",
-        warehouse=settings.warehouse_root.as_uri(),
+        warehouse=settings.warehouse_root.as_posix(),  # plain path: file:// URIs break on Windows
     )
     for ns in NAMESPACES:
         try:
