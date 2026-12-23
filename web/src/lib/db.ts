@@ -17,4 +17,10 @@ function connectionString(): string {
   return url.toString();
 }
 
-export const sql = neon(connectionString());
+let client: ReturnType<typeof neon> | undefined;
+
+/** Lazily created so builds and tests don't need database credentials. */
+export function sql(strings: TemplateStringsArray, ...values: unknown[]) {
+  client ??= neon(connectionString());
+  return client(strings, ...values) as Promise<Record<string, unknown>[]>;
+}

@@ -25,7 +25,7 @@ export async function getPlayers(season: string): Promise<PlayerOption[]> {
     from gold.player_season_profile
     where season = ${season} and is_qualified
     order by player_name`;
-  return rows as PlayerOption[];
+  return rows as unknown as PlayerOption[];
 }
 
 export async function getProfile(season: string, playerId: number): Promise<Profile | null> {
@@ -43,7 +43,7 @@ export async function getProfile(season: string, playerId: number): Promise<Prof
     left join gold.player_archetypes a using (player_season_key)
     left join gold.player_season_percentiles c using (player_season_key)
     where p.season = ${season} and p.player_id = ${playerId}`;
-  return (rows[0] as Profile | undefined) ?? null;
+  return (rows[0] as unknown as Profile | undefined) ?? null;
 }
 
 export async function getArchetypeMap(season: string): Promise<ArchetypePoint[]> {
@@ -52,7 +52,7 @@ export async function getArchetypeMap(season: string): Promise<ArchetypePoint[]>
   const rows = await sql`
     select player_id::int as player_id, player_name, archetype, pc1::float8 as pc1, pc2::float8 as pc2
     from gold.player_archetypes where season = ${season}`;
-  return rows as ArchetypePoint[];
+  return rows as unknown as ArchetypePoint[];
 }
 
 export async function getShotBins(season: string, playerId: number): Promise<ShotBin[]> {
@@ -61,7 +61,7 @@ export async function getShotBins(season: string, playerId: number): Promise<Sho
   const rows = await sql`
     select bin_x::int as bin_x, bin_y::int as bin_y, fga::int as fga, fgm::int as fgm
     from gold.player_shot_bins where season = ${season} and player_id = ${playerId}`;
-  return rows as ShotBin[];
+  return rows as unknown as ShotBin[];
 }
 
 export async function getShotZones(season: string, playerId: number): Promise<ShotZone[]> {
@@ -71,5 +71,5 @@ export async function getShotZones(season: string, playerId: number): Promise<Sh
     select shot_zone_basic, fga::int as fga, fgm::int as fgm, fg_pct::float8 as fg_pct, fga_share::float8 as fga_share
     from gold.player_shot_zones where season = ${season} and player_id = ${playerId}
     order by fga desc`;
-  return rows as ShotZone[];
+  return rows as unknown as ShotZone[];
 }

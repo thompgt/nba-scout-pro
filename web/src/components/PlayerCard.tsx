@@ -32,7 +32,7 @@ export default function PlayerCard({ profile: p, side }: { profile: Profile; sid
             {p.archetype}
           </span>
         )}
-        <dl className={`mt-3 grid grid-cols-3 gap-x-3 gap-y-1 sm:grid-cols-6`}>
+        <dl className="mt-3 grid grid-cols-3 gap-x-4 gap-y-2">
           {stats.map(([k, v]) => (
             <div key={k}>
               <dt className="text-[10px] uppercase tracking-wide text-slate-500">{k}</dt>
