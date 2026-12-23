@@ -38,7 +38,7 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
                                                            gold.player_game_form
                                                            gold.player_shot_bins / player_shot_zones
                     + pipeline/archetypes.py (K-Means + PCA) ──► gold.player_archetypes
-                    + pipeline/impact.py (PSM + double ML)   ──► gold.player_true_impact
+                    + pipeline/impact.py (network APM + DML + IPW) ──► gold.player_true_impact
         ──► NEON    Postgres schema `gold` (all seven tables) ──► Next.js web app
 ```
 
@@ -58,7 +58,7 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
 - `player_game_form`: rolling 10-game form features that use **only prior games**, so they are safe as ML features.
 - `player_shot_bins` / `player_shot_zones`: a 2 ft half-court shot grid and zone splits from every field-goal attempt (one `nba_api` call per team per season).
 - `player_archetypes`: K-Means archetypes and 2D PCA coordinates per season, built in Python after dbt.
-- `player_true_impact`: the causal effect of a player playing on his team's game margin, adjusted for the supporting cast that played (teammates' season Game Score, top-3 teammates available), the opponent (talent available, leave-one-out margin) and the schedule (home, rest, back-to-back, playoffs). It is estimated two ways: propensity score matching (ATE with a bootstrap interval and balance diagnostics) and double ML (partially linear, cross-fitted gradient boosting). Players need at least 5 missed and 10 played games for an estimate. It adds about 6 minutes per season to `pipeline gold`.
+- `player_true_impact`: each player's effect on team margin per 48 minutes with every teammate and opponent held constant. The main estimate is a network adjusted plus-minus: all players in a season are solved jointly from team-game margins and each player's own plus-minus, with shared floor time estimated from minutes. It uses a ridge penalty toward a box-score prior and is split into offense and defense. Two per-player cross-checks are included: double ML that controls for each main teammate's availability individually, and propensity weighting on the same teammate-by-teammate availability. Both use pre-game expected minutes, which keeps garbage time out, and run only for rotation players.
 
 ### Run it
 ```bash
