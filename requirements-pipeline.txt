@@ -13,4 +13,6 @@ psycopg2-binary==2.9.13
 python-dotenv==1.2.4
 scikit-learn==1.10.0
 mlflow==3.19.0
+# CPU build; CI installs it from the PyTorch CPU index first (the default Linux wheel pulls in CUDA)
+torch==2.16.0
 pytest==9.2.0

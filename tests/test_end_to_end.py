@@ -31,6 +31,12 @@ def test_bronze_to_gold_iceberg(settings, raw_frames):
     assert bins.bin_x.between(0, 24).all()
     arch = catalog.load_table("gold.player_archetypes").scan().to_pandas()
     assert len(arch) == 30 and arch.archetype.notna().all()
+    mix = catalog.load_table("gold.player_archetype_mix").scan().to_pandas()
+    assert mix.player_archetype_key.is_unique
+    assert set(mix.player_season_key) == set(arch.player_season_key)
+    assert mix.groupby("player_season_key").weight.sum().round(3).eq(1).all()  # a mix sums to 100%
+    names = arch.groupby("cluster_id").archetype.first()
+    assert (mix.archetype == mix.cluster_id.map(names)).all()  # same names as the hard labels
     pct = catalog.load_table("gold.player_season_percentiles").scan().to_pandas()
     assert pct.filter(like="_pctl").stack().between(0, 100).all()
 

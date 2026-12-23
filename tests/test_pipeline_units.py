@@ -105,3 +105,31 @@ def test_weak_fit_cluster_gets_role_label_not_a_wrong_archetype():
                                     center(dreb=2.5), center(ast=2.0, usg=2.0, pts=1.5)]))
     assert names[0] == "Rim-Running Big" and names[2] == "Glass Cleaner" and names[3] == "Offensive Engine"
     assert names[1] == "Rotation Big"
+
+
+def test_soft_archetypes_recover_blended_players():
+    import numpy as np
+    import pandas as pd
+
+    from pipeline.archetypes import FEATURES
+    from pipeline.soft_archetypes import season_mix
+
+    rng = np.random.default_rng(0)
+    a, b = np.zeros(len(FEATURES)), np.zeros(len(FEATURES))
+    a[0], b[2] = 3.0, 3.0  # a scorer and a passer
+    pure_a = a + rng.normal(0, 0.2, (20, len(FEATURES)))
+    pure_b = b + rng.normal(0, 0.2, (20, len(FEATURES)))
+    blend = 0.5 * a + 0.5 * b + rng.normal(0, 0.1, (5, len(FEATURES)))
+    X = np.vstack([pure_a, pure_b, blend])
+    df = pd.DataFrame(X, columns=FEATURES)
+    df["cluster_id"] = [0] * 20 + [1] * 20 + [0] * 5
+    df["archetype"] = df.cluster_id.map({0: "Pure Scorer", 1: "Floor General"})
+    df["player_id"] = range(len(df))
+    df["season"] = "2023-24"
+    df["player_season_key"] = df.player_id.astype(str) + "-2023-24"
+    mix = season_mix(df).pivot(index="player_id", columns="archetype", values="weight")
+    assert np.allclose(mix.sum(1), 1, atol=1e-3)
+    for rows, name in ((slice(0, 19), "Pure Scorer"), (slice(20, 39), "Floor General")):
+        assert mix.loc[rows, name].min() > 0.5 and mix.loc[rows, name].median() > 0.85  # always the main archetype
+    blended = mix.loc[40:]
+    assert blended.min(axis=1).gt(0.2).all()  # in-between players get a real mix, not a forced label
