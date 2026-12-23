@@ -21,8 +21,8 @@ An end-to-end NBA Player Analytics & Comparison application.
 1. Clone the repository.
 2. Install dependencies: `pip install -r requirements.txt`
 3. Configure your `.env` with `NEON_DATABASE_URL` and `GEMINI_API_KEY`.
-4. Run the data ingestion: `python database.py`
-5. Start the Streamlit app: `streamlit run app.py`
+4. Build and publish the gold tables: `python -m pipeline run` (see **Data Pipeline** below)
+5. Start the Streamlit app: `streamlit run app.py`. It reads the Neon `gold` schema and has a season picker.
 
 ## Data Pipeline (Medallion Lakehouse)
 

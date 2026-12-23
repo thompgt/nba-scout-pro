@@ -32,11 +32,14 @@ def calculate_percentiles(df):
     
     return pct_df
 
-def run_clustering_pipeline(df, n_clusters=8):
-    """Applies scaling, K-Means clustering, and PCA for visualization."""
-    # Features for clustering (advanced metrics)
-    features = ['pts', 'ts_pct', 'ast_pct', 'usg_pct', 'oreb_pct', 'dreb_pct', 'stl_pct', 'blk_pct']
-    X = df[features]
+DEFAULT_FEATURES = ['pts', 'ts_pct', 'ast_pct', 'usg_pct', 'oreb_pct', 'dreb_pct', 'stl_pct', 'blk_pct']
+
+def run_clustering_pipeline(df, n_clusters=8, features=DEFAULT_FEATURES):
+    """Applies scaling, K-Means clustering, and PCA for visualization.
+
+    `features` must keep the order pts, ts, ast, usg, oreb, dreb, stl, blk: the archetype rules below index by position.
+    """
+    X = df[list(features)]
     
     # Scaling
     scaler = StandardScaler()
@@ -93,8 +96,9 @@ def run_clustering_pipeline(df, n_clusters=8):
 def get_player_profile(player_name, stats_df, cluster_df, pct_df):
     """Helper to aggregate a player's metrics for the AI analyst."""
     player_stats = stats_df[stats_df['player_name'] == player_name].iloc[0]
-    player_cluster = cluster_df[cluster_df['player_name'] == player_name].iloc[0]
-    player_pct = pct_df[pct_df['player_name'] == player_name].iloc[0]
+    pid = player_stats['player_id']
+    player_cluster = cluster_df[cluster_df['player_id'] == pid].iloc[0]
+    player_pct = pct_df[pct_df['player_id'] == pid].iloc[0]
     
     profile = {
         'name': player_name,
