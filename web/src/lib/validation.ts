@@ -11,3 +11,9 @@ export const searchSchema = z.object({
 });
 
 export const reportRequestSchema = z.object({ season: seasonSchema, a: playerIdSchema, b: playerIdSchema }).strict();
+
+export const impactSearchSchema = z.object({
+  season: seasonSchema.optional().catch(undefined),
+  team: z.string().regex(/^[A-Z]{2,4}$/).optional().catch(undefined),
+  p: playerIdSchema.optional().catch(undefined),
+});

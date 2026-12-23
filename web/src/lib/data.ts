@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { sql } from "./db";
-import type { ArchetypePoint, PlayerOption, Profile, ShotBin, ShotZone } from "./types";
+import type { ArchetypePoint, ImpactRow, PlayerOption, Profile, ShotBin, ShotZone } from "./types";
 
 // Gold tables change only when the pipeline publishes, so cache reads for hours.
 // After a publish, call revalidateTag("gold") (or redeploy) to refresh immediately.
@@ -72,4 +72,23 @@ export async function getShotZones(season: string, playerId: number): Promise<Sh
     from gold.player_shot_zones where season = ${season} and player_id = ${playerId}
     order by fga desc`;
   return rows as unknown as ShotZone[];
+}
+
+export async function getImpact(season: string): Promise<ImpactRow[]> {
+  "use cache";
+  goldCache();
+  const rows = await sql`
+    select player_id::int as player_id, player_name, team_abbreviation, season,
+           games_on::int as games_on, games_off::int as games_off, exp_min::float8 as exp_min, identifiable,
+           plus_minus_pg::float8 as plus_minus_pg, net_rating::float8 as net_rating,
+           on_margin::float8 as on_margin, off_margin::float8 as off_margin, naive_on_off::float8 as naive_on_off,
+           cast_value::float8 as cast_value, cast_pctl::float8 as cast_pctl,
+           apm::float8 as apm, apm_se::float8 as apm_se, apm_off::float8 as apm_off, apm_def::float8 as apm_def,
+           box_prior::float8 as box_prior,
+           dml_theta::float8 as dml_theta, dml_se::float8 as dml_se, dml_lo::float8 as dml_lo, dml_hi::float8 as dml_hi,
+           true_impact::float8 as true_impact, true_impact_se::float8 as true_impact_se
+    from gold.player_true_impact
+    where season = ${season}
+    order by true_impact desc nulls last, player_name`;
+  return rows as unknown as ImpactRow[];
 }
