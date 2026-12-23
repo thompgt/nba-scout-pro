@@ -49,6 +49,8 @@ from sklearn.linear_model import LogisticRegression, RidgeCV
 from sklearn.model_selection import GroupKFold, KFold
 from sklearn.preprocessing import StandardScaler
 
+from . import tracking
+
 log = logging.getLogger(__name__)
 
 GAME_TYPES = ("002", "004", "005")  # regular season, playoffs, play-in (no preseason, no All-Star)
@@ -211,6 +213,9 @@ def network_apm(logs: pd.DataFrame, tg: pd.DataFrame) -> pd.DataFrame:
     off, deff = offense_defense(logs, tg, idx, beta[:-1], feats, lam)
     log.info("network APM: %d players, %d equations, lambda %.0f (first pass %.0f), home court %+.2f",
              len(players), len(y), lam, lam0, beta[-1])
+    tracking.log_metrics({"network_lambda": lam, "network_lambda_first_pass": lam0, "home_court": beta[-1],
+                          "network_players": len(players), "network_equations": len(y),
+                          "network_resid_sd": np.sqrt(sigma2)})
     return pd.DataFrame({"player_id": players, "apm": beta[:-1], "apm_se": se[:-1], "box_prior": prior[:-1],
                          "apm_off": off, "apm_def": deff})
 
@@ -404,10 +409,17 @@ def season_impact(logs: pd.DataFrame, profiles: pd.DataFrame, n_jobs: int = -1) 
             shift = float(est[col].mean() - est.apm.mean())
             out[[col, lo, hi]] = out[[col, lo, hi]] - shift
             log.info("%s: centred on the network scale (offset %+.2f)", col, shift)
+            tracking.log_metrics({f"{col}_offset": shift})
     # True impact = the network estimate. C and D are per-player with ~80 games and heavy tails (SE ~8 per 48),
     # so averaging them in lets a few noisy values dominate; they are reported as independent cross-checks.
     out["true_impact"] = out.apm
     out["true_impact_se"] = out.apm_se
+    tracking.log_metrics({"players": len(out), "identifiable_share": out.identifiable.mean(),
+                          "true_impact_se_median": out.true_impact_se.median(),
+                          "true_impact_sd": out.true_impact.std()})
+    if "dml_theta" in out:
+        est = out[out.identifiable]
+        tracking.log_metrics({"corr_apm_dml": est.apm.corr(est.dml_theta), "corr_apm_psm": est.apm.corr(est.psm_ate)})
     return out.merge(profiles[["player_id", "player_season_key", "season", "player_name", "net_rating"]], on="player_id")
 
 
@@ -426,7 +438,13 @@ def build_impact(con: duckdb.DuckDBPyConnection, n_jobs: int = -1) -> int:
         if prof.empty or plogs.game_id.str[:3].isin(GAME_TYPES).sum() == 0:
             continue
         log.info("true impact %s: %d qualified players", season, len(prof))
-        parts.append(season_impact(plogs, prof, n_jobs))
+        with tracking.child_run(f"true impact {season}", {"model": "true_impact", "season": season}):
+            tracking.log_params({"seed": SEED, "lambdas": LAMBDAS, "min_games": MIN_GAMES, "max_mates": MAX_MATES,
+                                 "rotation_min": ROTATION_MIN, "min_on": MIN_ON, "min_off": MIN_OFF,
+                                 "n_boot": N_BOOT, "dml_folds": DML_FOLDS, "dml_repeats": DML_REPEATS,
+                                 "player_row_min": PLAYER_ROW_MIN, "player_row_weight": PLAYER_ROW_WEIGHT})
+            parts.append(season_impact(plogs, prof, n_jobs))
+            tracking.log_frame(parts[-1], "true_impact.parquet")
     out = pd.concat([empty_frame(), *parts], ignore_index=True)
     out = out.reindex(columns=list(OUTPUT_COLUMNS)).astype(OUTPUT_COLUMNS)
     float_cols = [c for c, t in OUTPUT_COLUMNS.items() if t == "float64"]
