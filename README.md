@@ -6,7 +6,7 @@ An end-to-end NBA Player Analytics & Comparison application.
 - **Data Engineering:** Automated extraction of live player statistics and shot telemetry using the `nba_api`, with ingestion into a cloud-hosted Neon PostgreSQL database.
 - **Machine Learning Engine:** Calculates league-wide percentiles and performs Principal Component Analysis (PCA) with K-Means clustering to map players into distinct NBA archetypes.
 - **AI Executive Analyst:** Integrates with Google Gemini to generate comprehensive, context-aware scouting reports comparing two selected players.
-- **Web App (Next.js + Tailwind):** [`web/`](web/README.md) has a fast, cached comparison dashboard (percentile radar, box score, SVG shot charts, archetype map, AI report) served from the Neon gold schema.
+- **Web App (Next.js + Tailwind):** [`web/`](web/README.md) has a fast, cached comparison dashboard (team-filtered, searchable player picker, percentile radar, box score, SVG shot charts, archetype map, AI report) and a **True Impact** tab (causal player impact via propensity score matching and double ML) served from the Neon gold schema.
 - **Legacy Dashboard:** the original Streamlit UI (`app.py`), also switched to read the gold tables.
 
 ## Visualizations
@@ -38,7 +38,8 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
                                                            gold.player_game_form
                                                            gold.player_shot_bins / player_shot_zones
                     + pipeline/archetypes.py (K-Means + PCA) ──► gold.player_archetypes
-        ──► NEON    Postgres schema `gold` (all six tables) ──► Next.js web app
+                    + pipeline/impact.py (PSM + double ML)   ──► gold.player_true_impact
+        ──► NEON    Postgres schema `gold` (all seven tables) ──► Next.js web app
 ```
 
 | Layer | Tools |
@@ -57,6 +58,7 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
 - `player_game_form`: rolling 10-game form features that use **only prior games**, so they are safe as ML features.
 - `player_shot_bins` / `player_shot_zones`: a 2 ft half-court shot grid and zone splits from every field-goal attempt (one `nba_api` call per team per season).
 - `player_archetypes`: K-Means archetypes and 2D PCA coordinates per season, built in Python after dbt.
+- `player_true_impact`: the causal effect of a player playing on his team's game margin, adjusted for the supporting cast that played (teammates' season Game Score, top-3 teammates available), the opponent (talent available, leave-one-out margin) and the schedule (home, rest, back-to-back, playoffs). It is estimated two ways: propensity score matching (ATE with a bootstrap interval and balance diagnostics) and double ML (partially linear, cross-fitted gradient boosting). Players need at least 5 missed and 10 played games for an estimate. It adds about 6 minutes per season to `pipeline gold`.
 
 ### Run it
 ```bash
