@@ -3,3 +3,14 @@ node_modules/
 __pycache__/
 *.pyc
 .streamlit/
+.venv/
+# Local lakehouse data (bronze/silver/gold files, Iceberg catalog, DuckDB)
+lake/
+*.duckdb
+*.duckdb.wal
+# dbt build output
+dbt/nba_gold/target/
+dbt/nba_gold/logs/
+dbt/nba_gold/dbt_packages/
+logs/
+.pytest_cache/
