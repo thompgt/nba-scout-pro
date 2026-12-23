@@ -27,3 +27,13 @@ models:
         tests: [unique, not_null]
       - name: game_date
         tests: [not_null]
+  - name: gold_player_shot_bins
+    description: 2 ft half-court shot grid per player-season.
+    columns:
+      - name: player_season_bin_key
+        tests: [unique, not_null]
+  - name: gold_player_shot_zones
+    description: Shot attempts, makes and share by zone per player-season.
+    columns:
+      - name: player_season_zone_key
+        tests: [unique, not_null]

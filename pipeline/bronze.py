@@ -45,10 +45,28 @@ def _fetch_game_logs(season: str) -> pd.DataFrame:
     return playergamelogs.PlayerGameLogs(season_nullable=season, timeout=API_TIMEOUT_S).get_data_frames()[0]
 
 
+def _fetch_shots(season: str) -> pd.DataFrame:
+    """Every regular-season field-goal attempt with court coordinates. The league-wide call is refused by
+    stats.nba.com, so this makes one call per team (30 calls)."""
+    from nba_api.stats.endpoints import shotchartdetail
+    from nba_api.stats.static import teams
+
+    frames = []
+    for team in teams.get_teams():
+        frames.append(_with_retries(lambda: shotchartdetail.ShotChartDetail(
+            team_id=team["id"], player_id=0, context_measure_simple="FGA", season_nullable=season,
+            season_type_all_star="Regular Season", timeout=API_TIMEOUT_S).get_data_frames()[0],
+            f"shots[{season}][{team['abbreviation']}]"))
+        time.sleep(POLITE_DELAY_S)
+    frames = [f for f in frames if not f.empty]
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
 ENDPOINTS: dict[str, Callable[[str], pd.DataFrame]] = {
     "player_season_base": _fetch_base,
     "player_season_advanced": _fetch_advanced,
     "player_game_logs": _fetch_game_logs,
+    "shots": _fetch_shots,
 }
 
 

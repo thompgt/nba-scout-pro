@@ -41,7 +41,17 @@ def raw_frames():
         rows.append(pd.DataFrame({**common, "SEASON_YEAR": "2023-24", "GAME_ID": f"00223{g:05d}",
                                   "GAME_DATE": f"2023-11-{g + 1:02d}T00:00:00", "MATCHUP": "ATL vs. BOS",
                                   "WL": "W", "MIN": 30.0, **c, "PLUS_MINUS": 1.0}))
-    return {"player_season_base": base, "player_season_advanced": adv, "player_game_logs": pd.concat(rows)}
+    m = 600  # synthetic shots
+    shots = pd.DataFrame({
+        "GRID_TYPE": "Shot Chart Detail", "GAME_ID": [f"00223{i % games:05d}" for i in range(m)],
+        "GAME_EVENT_ID": np.arange(m), "PLAYER_ID": rng.choice(ids, m), "TEAM_ID": 1610612737,
+        "GAME_DATE": "20231101", "PERIOD": rng.integers(1, 5, m),
+        "SHOT_TYPE": rng.choice(["2PT Field Goal", "3PT Field Goal"], m),
+        "SHOT_ZONE_BASIC": rng.choice(["Restricted Area", "Mid-Range", "Above the Break 3"], m),
+        "SHOT_DISTANCE": rng.integers(0, 30, m), "LOC_X": rng.integers(-250, 250, m),
+        "LOC_Y": rng.integers(-40, 400, m), "SHOT_MADE_FLAG": rng.integers(0, 2, m)})
+    return {"player_season_base": base, "player_season_advanced": adv, "player_game_logs": pd.concat(rows),
+            "shots": shots}
 
 
 @pytest.fixture

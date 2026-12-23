@@ -8,6 +8,7 @@ import os
 import duckdb
 from pyiceberg.catalog import Catalog
 
+from .archetypes import build_archetypes
 from .catalog import write_table
 from .config import REPO_ROOT, Settings
 from .schemas import CONTRACTS
@@ -20,6 +21,9 @@ GOLD_TABLES = {
     "gold_player_season_profile": "player_season_key",
     "gold_player_season_percentiles": "player_season_key",
     "gold_player_game_form": "player_game_key",
+    "gold_player_shot_bins": "player_season_bin_key",
+    "gold_player_shot_zones": "player_season_zone_key",
+    "gold_player_archetypes": "player_season_key",  # built in Python (pipeline/archetypes.py), not dbt
 }
 
 
@@ -28,7 +32,11 @@ def stage_silver(settings: Settings, catalog: Catalog) -> None:
     try:
         con.execute("create schema if not exists silver")
         for contract in CONTRACTS.values():
-            arrow_tbl = catalog.load_table(contract.identifier).scan().to_arrow()
+            if catalog.table_exists(contract.identifier):
+                arrow_tbl = catalog.load_table(contract.identifier).scan().to_arrow()
+            else:
+                log.warning("%s not built yet; staging it empty", contract.identifier)
+                arrow_tbl = contract.arrow_schema().empty_table()
             name = contract.identifier.split(".", 1)[1]
             con.register("_staging", arrow_tbl)
             con.execute(f'create or replace table silver."{name}" as select * from _staging')
@@ -52,6 +60,7 @@ def export_gold(settings: Settings, catalog: Catalog) -> dict[str, int]:
     con = duckdb.connect(str(settings.duckdb_path))
     counts = {}
     try:
+        log.info("archetypes: %d player-seasons clustered", build_archetypes(con))
         for model in GOLD_TABLES:
             tbl = con.sql(f'select * from gold."{model}"').to_arrow_table()
             ident = f"gold.{model.removeprefix('gold_')}"

@@ -81,6 +81,24 @@ PLAYER_GAME_LOGS = [
 ]
 
 
+SHOTS = [
+    Col("GAME_ID", "game_id", "str", checks=[pa.Check.str_matches(r"^\d{10}$")]),
+    Col("GAME_EVENT_ID", "game_event_id", "int", checks=NONNEG),
+    SEASON_COL,
+    Col("GAME_DATE", "game_date", "date"),
+    Col("PLAYER_ID", "player_id", "int", checks=POS_ID),
+    Col("TEAM_ID", "team_id", "int", checks=POS_ID),
+    Col("PERIOD", "period", "int", checks=[pa.Check.in_range(1, 10)]),
+    Col("SHOT_TYPE", "shot_type", "str", checks=[pa.Check.isin(["2PT Field Goal", "3PT Field Goal"])]),
+    Col("SHOT_ZONE_BASIC", "shot_zone_basic", "str"),
+    Col("SHOT_DISTANCE", "shot_distance", "int", checks=[pa.Check.in_range(0, 100)]),
+    Col("LOC_X", "loc_x", "int", checks=[pa.Check.in_range(-260, 260)]),
+    Col("LOC_Y", "loc_y", "int", checks=[pa.Check.in_range(-60, 900)]),
+    Col("SHOT_MADE_FLAG", "shot_made", "int", checks=[pa.Check.isin([0, 1])]),
+    INGESTED_COL,
+]
+
+
 @dataclass(frozen=True)
 class TableContract:
     endpoint: str
@@ -118,5 +136,6 @@ CONTRACTS = {
                       ["player_id", "season"]),
         TableContract("player_game_logs", "silver.player_game_logs", PLAYER_GAME_LOGS,
                       ["player_id", "game_id"], _SHOT_CHECKS),
+        TableContract("shots", "silver.shots", SHOTS, ["game_id", "game_event_id"]),
     ]
 }
