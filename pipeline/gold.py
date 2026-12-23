@@ -12,6 +12,7 @@ from . import tracking
 from .archetypes import build_archetypes
 from .catalog import write_table
 from .impact import build_impact
+from .soft_archetypes import build_soft_archetypes
 from .config import REPO_ROOT, Settings
 from .schemas import CONTRACTS
 
@@ -26,6 +27,7 @@ GOLD_TABLES = {
     "gold_player_shot_bins": "player_season_bin_key",
     "gold_player_shot_zones": "player_season_zone_key",
     "gold_player_archetypes": "player_season_key",  # built in Python (pipeline/archetypes.py), not dbt
+    "gold_player_archetype_mix": "player_archetype_key",  # PyTorch soft archetypes (pipeline/soft_archetypes.py)
     "gold_player_true_impact": "player_season_key",  # built in Python (pipeline/impact.py): PSM + double ML
 }
 
@@ -64,6 +66,7 @@ def export_gold(settings: Settings, catalog: Catalog) -> dict[str, int]:
     counts = {}
     try:
         log.info("archetypes: %d player-seasons clustered", build_archetypes(con))
+        log.info("soft archetypes: %d player-seasons mixed", build_soft_archetypes(con))
         log.info("true impact: %d player-seasons with a causal estimate", build_impact(con))
         for model in GOLD_TABLES:
             tbl = con.sql(f'select * from gold."{model}"').to_arrow_table()
