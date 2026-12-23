@@ -1,0 +1,78 @@
+"""Gold layer: stage silver Iceberg tables into DuckDB, run dbt (models + tests),
+then write each gold model back out as an Iceberg table in the `gold` namespace."""
+from __future__ import annotations
+
+import logging
+import os
+
+import duckdb
+from pyiceberg.catalog import Catalog
+
+from .archetypes import build_archetypes
+from .catalog import write_table
+from .config import REPO_ROOT, Settings
+from .schemas import CONTRACTS
+
+log = logging.getLogger(__name__)
+
+DBT_PROJECT = REPO_ROOT / "dbt" / "nba_gold"
+# Allowlist: only these dbt models are exported, so table names never come from user input.
+GOLD_TABLES = {
+    "gold_player_season_profile": "player_season_key",
+    "gold_player_season_percentiles": "player_season_key",
+    "gold_player_game_form": "player_game_key",
+    "gold_player_shot_bins": "player_season_bin_key",
+    "gold_player_shot_zones": "player_season_zone_key",
+    "gold_player_archetypes": "player_season_key",  # built in Python (pipeline/archetypes.py), not dbt
+}
+
+
+def stage_silver(settings: Settings, catalog: Catalog) -> None:
+    con = duckdb.connect(str(settings.duckdb_path))
+    try:
+        con.execute("create schema if not exists silver")
+        for contract in CONTRACTS.values():
+            if catalog.table_exists(contract.identifier):
+                arrow_tbl = catalog.load_table(contract.identifier).scan().to_arrow()
+            else:
+                log.warning("%s not built yet; staging it empty", contract.identifier)
+                arrow_tbl = contract.arrow_schema().empty_table()
+            name = contract.identifier.split(".", 1)[1]
+            con.register("_staging", arrow_tbl)
+            con.execute(f'create or replace table silver."{name}" as select * from _staging')
+            con.unregister("_staging")
+            log.info("staged silver.%s (%d rows) into DuckDB", name, arrow_tbl.num_rows)
+    finally:
+        con.close()
+
+
+def run_dbt(settings: Settings) -> None:
+    from dbt.cli.main import dbtRunner
+
+    os.environ["NBA_DUCKDB_PATH"] = settings.duckdb_path.as_posix()
+    args = ["build", "--project-dir", str(DBT_PROJECT), "--profiles-dir", str(DBT_PROJECT)]
+    result = dbtRunner().invoke(args)
+    if not result.success:
+        raise RuntimeError("dbt build failed (a model or a data test failed); gold was not exported")
+
+
+def export_gold(settings: Settings, catalog: Catalog) -> dict[str, int]:
+    con = duckdb.connect(str(settings.duckdb_path))
+    counts = {}
+    try:
+        log.info("archetypes: %d player-seasons clustered", build_archetypes(con))
+        for model in GOLD_TABLES:
+            tbl = con.sql(f'select * from gold."{model}"').to_arrow_table()
+            ident = f"gold.{model.removeprefix('gold_')}"
+            write_table(catalog, ident, tbl)  # full refresh = one atomic Iceberg snapshot
+            counts[ident] = tbl.num_rows
+            log.info("gold iceberg %s: %d rows", ident, tbl.num_rows)
+    finally:
+        con.close()
+    return counts
+
+
+def build_gold(settings: Settings, catalog: Catalog) -> dict[str, int]:
+    stage_silver(settings, catalog)
+    run_dbt(settings)
+    return export_gold(settings, catalog)

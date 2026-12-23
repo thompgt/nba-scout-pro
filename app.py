@@ -2,40 +2,44 @@ import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
 import plotly.express as px
-from database import get_all_players_from_db, get_shot_coordinates as _get_shot_coordinates
-from ml_engine import calculate_percentiles, run_clustering_pipeline, get_player_profile
+from database import get_shot_coordinates as _get_shot_coordinates
+from gold_data import CLUSTER_FEATURES, list_seasons, load_season
+from ml_engine import run_clustering_pipeline, get_player_profile
 from ai_analyst import generate_scouting_report
 
 # Page Config
 st.set_page_config(page_title="NBA Scout Pro", layout="wide", initial_sidebar_state="expanded")
 
-# --- DATA LOADING ---
-MIN_GP = 10
-MIN_MPG = 10
+# --- DATA LOADING (Neon gold schema, published by `python -m pipeline run`) ---
+@st.cache_data(ttl=3600)
+def get_seasons():
+    return list_seasons()
 
-@st.cache_data
-def load_data():
-    df = get_all_players_from_db()
-    # Exclude small-sample players (garbage-time/injury-shortened seasons) so they
-    # don't skew league-wide percentiles or distort the K-Means cluster centers.
-    df = df[(df['gp'] >= MIN_GP) & (df['min'] >= MIN_MPG)].reset_index(drop=True)
-    pct_df = calculate_percentiles(df)
-    cluster_df = run_clustering_pipeline(df)
+@st.cache_data(ttl=3600)
+def load_data(season):
+    # Gold already excludes small samples (is_qualified) and computes per-100 rates and percentiles.
+    df, pct_df = load_season(season)
+    cluster_df = run_clustering_pipeline(df, features=CLUSTER_FEATURES)
     return df, pct_df, cluster_df
 
-try:
-    stats_df, pct_df, cluster_df = load_data()
-except Exception as e:
-    st.error(f"Failed to load data from database. Ensure Neon Postgres is connected. Error: {e}")
-    st.stop()
-
 @st.cache_data
-def get_shot_coordinates(player_id):
-    return _get_shot_coordinates(player_id)
+def get_shot_coordinates(player_id, season):
+    return _get_shot_coordinates(player_id, season=season)
 
 # --- SIDEBAR ---
 st.sidebar.title("🏀 NBA Scout Pro")
 st.sidebar.markdown("End-to-end Player Analytics & Comparison")
+
+try:
+    seasons = get_seasons()
+    if not seasons:
+        st.error("No gold data found. Run `python -m pipeline run` to build and publish it.")
+        st.stop()
+    season = st.sidebar.selectbox("Season", seasons)
+    stats_df, pct_df, cluster_df = load_data(season)
+except Exception as e:
+    st.error(f"Failed to load gold data from Neon ({type(e).__name__}). Check NEON_DATABASE_URL and run the pipeline.")
+    st.stop()
 
 all_players = sorted(stats_df['player_name'].unique())
 player_a_name = st.sidebar.selectbox("Select Player A", all_players, index=all_players.index("LeBron James") if "LeBron James" in all_players else 0)
@@ -66,7 +70,7 @@ col1, col2 = st.columns([1, 1])
 # 1. Spider Chart (Percentiles)
 with col1:
     st.subheader("Percentile Comparison")
-    metrics = ['Scoring Volume', 'TS%', 'AST%', 'USG%', 'OREB%', 'DREB%', 'STL%', 'BLK%']
+    metrics = ['Scoring Volume', 'TS%', 'AST%', 'USG%', 'OREB%', 'DREB%', 'STL/100', 'BLK/100']
 
     fig_spider = go.Figure()
     fig_spider.add_trace(go.Scatterpolar(
@@ -85,7 +89,7 @@ with col1:
 
 # 2. Comparative Bar Chart
 with col2:
-    st.subheader("Base Metric Comparison")
+    st.subheader("Base Metric Comparison (Per 36)" if per_36 else "Base Metric Comparison (Per Game)")
     base_metrics = ['pts', 'reb', 'ast', 'stl', 'blk']
 
     def get_stats(profile, metrics, per_36):
@@ -122,7 +126,7 @@ def draw_court(fig):
 for p_name, p_profile, col in [(player_a_name, p_a_profile, h_col1), (player_b_name, p_b_profile, h_col2)]:
     with col:
         st.write(f"**{p_name}**")
-        shots = get_shot_coordinates(p_profile['base_stats']['player_id'])
+        shots = get_shot_coordinates(int(p_profile['base_stats']['player_id']), season)
         if not shots.empty:
             fig_shot = px.density_contour(shots, x='LOC_X', y='LOC_Y',
                                           title=f"{p_name} Shot Density",

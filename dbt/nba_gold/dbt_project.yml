@@ -1,0 +1,13 @@
+name: nba_gold
+version: "1.0.0"
+profile: nba_gold
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+clean-targets: ["target", "logs"]
+
+models:
+  nba_gold:
+    gold:
+      +schema: gold
+      +materialized: table

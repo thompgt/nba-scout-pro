@@ -1,0 +1,10 @@
+version: 2
+sources:
+  - name: silver
+    description: Pandera-validated Iceberg silver tables, loaded into DuckDB by the pipeline before dbt runs.
+    schema: silver
+    tables:
+      - name: player_season_base
+      - name: player_season_advanced
+      - name: player_game_logs
+      - name: shots

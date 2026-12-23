@@ -1,0 +1,53 @@
+"""Pipeline entry point.
+
+    python -m pipeline run                 # ingest 2 most recent seasons with data -> silver -> gold -> Neon
+    python -m pipeline run --no-publish    # everything except the Neon publish
+    python -m pipeline run --season 2024-25 --season 2023-24
+    python -m pipeline gold                # rebuild gold from existing silver (no API calls)
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import warnings
+
+from .bronze import ingest_recent, ingest_season
+from .catalog import get_catalog
+from .config import get_settings, validate_season
+from .gold import build_gold
+from .publish import publish
+from .silver import build_silver
+
+# pyiceberg warns when an overwrite filter matches nothing (first load of a partition): expected.
+warnings.filterwarnings("ignore", message="Delete operation did not match any records")
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="pipeline")
+    parser.add_argument("command", choices=["run", "gold", "publish"])
+    parser.add_argument("--season", action="append", type=validate_season,
+                        help="Season(s) to ingest, e.g. 2024-25. Default: the 2 most recent seasons with data.")
+    parser.add_argument("--no-publish", action="store_true", help="Skip publishing gold to Neon")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    for noisy in ("httpx", "urllib3", "dbt"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+    settings = get_settings()
+    catalog = get_catalog(settings)
+
+    if args.command == "run":
+        if args.season:
+            seasons = [s for s in args.season if ingest_season(settings, s) is not None]
+        else:
+            seasons = ingest_recent(settings)
+        for season in seasons:
+            build_silver(settings, catalog, season)
+    if args.command in ("run", "gold"):
+        build_gold(settings, catalog)
+    if args.command == "publish" or (args.command == "run" and not args.no_publish):
+        publish(catalog)
+
+
+if __name__ == "__main__":
+    main()
