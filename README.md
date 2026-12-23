@@ -72,6 +72,19 @@ python -m pytest                        # offline tests (synthetic data, no netw
 ```
 Data lives in `lake/` (git-ignored). Set `NBA_LAKE_ROOT` to move it.
 
+### Experiment tracking (MLflow)
+
+Every gold build is recorded in [MLflow](https://mlflow.org) (open source, runs locally, no account). The run is tagged with the Iceberg snapshot id of each silver table it read, and it has a nested run per model and season:
+
+- **Archetypes:** settings, silhouette score, inertia, PCA explained variance, cluster sizes, a silhouette sweep over 4-12 clusters (`sweep_silhouette`, step = k), the output table, and the fitted scaler + K-Means saved as a new version of the registered model `nba-archetypes`.
+- **True impact:** settings, the cross-validated ridge lambda, home-court term, residual SD, share of identifiable players, median standard error, and how closely the double ML and propensity cross-checks agree with the network estimate.
+
+Runs are stored in `lake/mlflow.db` with files in `lake/mlartifacts/` (both git-ignored). Set `MLFLOW_TRACKING_URI` to use another server, or `NBA_MLFLOW=0` to turn tracking off. Browse the runs with:
+
+```
+mlflow ui --backend-store-uri sqlite:///lake/mlflow.db
+```
+
 ### Security
 - Secrets come only from environment variables (`.env` is git-ignored). Connection strings are never logged.
 - TLS is enforced for Neon (`sslmode=require` is added if missing).
