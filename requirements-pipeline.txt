@@ -1,7 +1,7 @@
 # Medallion data pipeline (bronze Parquet -> silver Iceberg -> dbt gold -> Iceberg + Neon).
 # Kept separate from requirements.txt because the pipeline needs pandas 3 / SQLAlchemy 2.1.
 pyiceberg[sql-sqlite,pyarrow]==0.12.0
-pyarrow==27.0.0
+pyarrow==26.0.1  # mlflow 3.19 requires pyarrow<27
 duckdb==2.0.1
 dbt-core==1.12.8
 dbt-duckdb==1.12.0
