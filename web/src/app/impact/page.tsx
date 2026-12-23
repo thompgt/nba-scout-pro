@@ -6,7 +6,7 @@ import ImpactDashboard from "@/components/impact/ImpactDashboard";
 
 export const metadata: Metadata = {
   title: "True Impact · NBA Scout Pro",
-  description: "Causal player impact with propensity score matching and double machine learning.",
+  description: "Player impact with every teammate and opponent held constant: a network adjusted plus-minus with a double ML cross-check.",
 };
 
 export default function ImpactPage({ searchParams }: PageProps<"/impact">) {

@@ -37,7 +37,7 @@ export const PERCENTILE_LABELS: Record<string, string> = {
 
 /** gold.player_true_impact (pipeline/impact.py). Values are team points of margin per 48 minutes on court.
  *  apm* = network adjusted plus-minus (every teammate and opponent held constant) = true_impact.
- *  dml* and psm* (propensity weighting) are per-player causal cross-checks, only for rotation players with
+ *  dml* is a per-player causal cross-check, only for rotation players with
  *  enough missed games (identifiable). */
 export type ImpactRow = PlayerOption & {
   season: string;
@@ -61,16 +61,8 @@ export type ImpactRow = PlayerOption & {
   dml_se: number | null;
   dml_lo: number | null;
   dml_hi: number | null;
-  psm_ate: number | null;
-  psm_lo: number | null;
-  psm_hi: number | null;
-  psm_matched_share: number | null;
-  smd_before: number | null;
-  smd_after: number | null;
-  overlap_min: number | null;
-  overlap_max: number | null;
   true_impact: number | null;
   true_impact_se: number | null;
   /** season percentiles (0-100), computed in the app */
-  pctl?: Partial<Record<"plus_minus_pg" | "naive_on_off" | "apm_off" | "apm_def" | "dml_theta" | "psm_ate" | "true_impact", number | null>>;
+  pctl?: Partial<Record<"plus_minus_pg" | "naive_on_off" | "apm_off" | "apm_def" | "dml_theta" | "true_impact", number | null>>;
 };

@@ -1,10 +1,10 @@
 import type { ImpactRow } from "./types";
 
-export const PCTL_METRICS = ["plus_minus_pg", "naive_on_off", "apm_off", "apm_def", "dml_theta", "psm_ate", "true_impact"] as const;
+export const PCTL_METRICS = ["plus_minus_pg", "naive_on_off", "apm_off", "apm_def", "dml_theta", "true_impact"] as const;
 export type PctlMetric = (typeof PCTL_METRICS)[number];
 
 /** Within-season percentile (0-100) of each metric among the qualified players that have it. The network
- *  metrics cover everyone; the DML and propensity cross-checks cover estimable rotation players only. */
+ *  metrics cover everyone; the double ML cross-check covers estimable rotation players only. */
 export function enrichImpact(rows: ImpactRow[]): ImpactRow[] {
   const sorted = Object.fromEntries(
     PCTL_METRICS.map((m) => [m, rows.map((r) => r[m]).filter((v): v is number => v != null).sort((a, b) => a - b)]),

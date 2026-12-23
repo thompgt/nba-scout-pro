@@ -72,7 +72,7 @@ export default async function Dashboard({ searchParams }: { searchParams: PagePr
         </Card>
       </div>
 
-      <Card title="True Impact" subtitle="Value per 48 minutes with every teammate and opponent held constant (network model, DML and propensity cross-checks), as season percentiles">
+      <Card title="True Impact" subtitle="Value per 48 minutes with every teammate and opponent held constant (network model, with a double ML cross-check), as season percentiles">
         <ImpactHeadToHead a={impactA} b={impactB} season={season} />
       </Card>
 

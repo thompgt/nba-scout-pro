@@ -7,7 +7,6 @@ const METRICS: { key: PctlMetric; label: string; note: string }[] = [
   { key: "apm_off", label: "Offense", note: "network model" },
   { key: "apm_def", label: "Defense", note: "network model" },
   { key: "dml_theta", label: "Double ML", note: "cross-check" },
-  { key: "psm_ate", label: "Propensity weighting", note: "cross-check" },
   { key: "true_impact", label: "True impact", note: "network, teammates + opponents held constant" },
 ];
 

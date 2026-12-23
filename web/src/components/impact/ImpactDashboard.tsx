@@ -26,7 +26,7 @@ function Stat({ label, value, hint, tone = "text-slate-100" }: { label: string; 
 
 function Detail({ r }: { r: ImpactRow }) {
   const shift = r.pctl?.true_impact != null && r.pctl?.plus_minus_pg != null ? r.pctl.true_impact - r.pctl.plus_minus_pg : null;
-  const checks = [r.dml_theta, r.psm_ate].filter((v): v is number => v != null);
+  const checks = [r.dml_theta].filter((v): v is number => v != null);
   const agree = r.true_impact != null && checks.length > 0 && checks.every((v) => Math.sign(v) === Math.sign(r.true_impact!));
   const ti = r.true_impact, se = r.true_impact_se;
   return (
@@ -44,12 +44,11 @@ function Detail({ r }: { r: ImpactRow }) {
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <Stat label="Raw plus-minus / game" value={signed(r.plus_minus_pg)} hint={`${ordinal(r.pctl?.plus_minus_pg)} pctl · no context`} tone="text-slate-300" />
         <Stat label="Offense / 48" value={signed(r.apm_off)} hint={`${ordinal(r.pctl?.apm_off)} pctl`} tone="text-emerald-300" />
         <Stat label="Defense / 48" value={signed(r.apm_def)} hint={`${ordinal(r.pctl?.apm_def)} pctl`} tone="text-cyan-300" />
         <Stat label="Double ML / 48" value={signed(r.dml_theta)} hint={r.dml_se != null ? `90% [${signed(r.dml_lo)}, ${signed(r.dml_hi)}]` : "not enough missed games"} tone="text-violet-300" />
-        <Stat label="Propensity wt. / 48" value={signed(r.psm_ate)} hint={r.psm_lo != null ? `90% [${signed(r.psm_lo)}, ${signed(r.psm_hi)}]` : "not enough missed games"} tone="text-amber-300" />
         <Stat label="True impact / 48" value={signed(ti)}
               hint={ti != null && se != null ? `${ordinal(r.pctl?.true_impact)} pctl · 90% [${signed(ti - 1.645 * se)}, ${signed(ti + 1.645 * se)}]` : undefined} />
       </div>
@@ -67,18 +66,13 @@ function Detail({ r }: { r: ImpactRow }) {
       {r.identifiable ? (
         <ul className="space-y-1 text-sm text-slate-400">
           <li>
-            Cross-checks {agree ? <span className="text-emerald-300">agree in sign with the network model</span> : <span className="text-rose-300">disagree with the network model</span>}
+            The double ML cross-check {agree ? <span className="text-emerald-300">agrees in sign with the network model</span> : <span className="text-rose-300">disagrees with the network model</span>}
             {agree ? "." : ": the per-player estimates are noisy (about 80 games), so weigh the network value more."}
-          </li>
-          <li>
-            Propensity weighting balance (max |standardized mean difference| over teammates&apos; availability): {r.smd_before?.toFixed(2)} → {" "}
-            <span className={r.smd_after != null && r.smd_after < 0.25 ? "text-emerald-300" : "text-amber-300"}>{r.smd_after?.toFixed(2)}</span>
-            {" "}(below 0.25 is good). Effective sample size {Math.round((r.psm_matched_share ?? 0) * 100)}% of games; propensity range {r.overlap_min?.toFixed(2)}–{r.overlap_max?.toFixed(2)}.
           </li>
         </ul>
       ) : (
         <p className="text-sm text-slate-400">
-          The cross-checks need a rotation player (≥15 expected minutes) with at least 5 missed and 10 played games. The network
+          The double ML cross-check needs a rotation player (≥15 expected minutes) with at least 5 missed and 10 played games. The network
           value does not need any absences, so it covers every player.
         </p>
       )}
@@ -107,15 +101,14 @@ function Methodology() {
         </p>
       </div>
       <div>
-        <h3 className="mb-1 font-semibold text-slate-100">Causal cross-checks</h3>
+        <h3 className="mb-1 font-semibold text-slate-100">Causal cross-check</h3>
         <p>
           <b className="text-violet-300">Double ML</b>: margin against his expected floor share, with each main teammate&apos;s availability,
-          opponent talent and schedule as controls (cross-fitted ridge nuisances). <b className="text-amber-300">Propensity weighting</b>:
-          P(he plays | each teammate&apos;s availability, opponent, schedule), inverse-probability weighted, with balance checks.
+          opponent talent and schedule as controls (cross-fitted ridge nuisances).
         </p>
         <p className="mt-2 text-slate-400">
-          Both use <b>pre-game expected minutes</b> (previous 10 games), so blowouts cannot decide who &quot;played&quot;, and only cover rotation
-          players. Limits: no play-by-play, so shared floor time is estimated, not observed, and 80 games make the cross-checks noisy.
+          It uses <b>pre-game expected minutes</b> (previous 10 games), so blowouts cannot decide who &quot;played&quot;, and only covers rotation
+          players. Limits: no play-by-play, so shared floor time is estimated, not observed, and 80 games make the cross-check noisy.
         </p>
       </div>
     </div>
@@ -163,7 +156,7 @@ export default async function ImpactDashboard({ searchParams }: { searchParams: 
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <Card
           title={team ? `${team}: causal impact` : `Top ${FOREST_ROWS} by true impact`}
-          subtitle="Ranked by the network estimate. The two cross-checks sit below each player: agreement is the strongest evidence."
+          subtitle="Ranked by the network estimate. The double ML cross-check sits below each player: agreement is the strongest evidence."
         >
           <ForestPlot rows={forest} focus={focusId} />
         </Card>
