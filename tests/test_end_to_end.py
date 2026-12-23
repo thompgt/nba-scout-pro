@@ -33,3 +33,37 @@ def test_bronze_to_gold_iceberg(settings, raw_frames):
     assert len(arch) == 30 and arch.archetype.notna().all()
     pct = catalog.load_table("gold.player_season_percentiles").scan().to_pandas()
     assert pct.filter(like="_pctl").stack().between(0, 100).all()
+
+
+def test_gold_run_is_tracked_in_mlflow(settings, raw_frames, monkeypatch):
+    import mlflow
+
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    monkeypatch.setenv("NBA_MLFLOW", "1")
+    for endpoint, df in raw_frames.items():
+        write_bronze(settings, endpoint, "2023-24", df)
+    catalog = get_catalog(settings)
+    build_silver(settings, catalog, "2023-24")
+    build_gold(settings, catalog)
+
+    assert (settings.lake_root / "mlflow.db").exists()  # local store inside the lake, nothing global
+    runs = mlflow.search_runs(experiment_names=["nba-scout-gold"], output_format="list")
+    parent = next(r for r in runs if r.info.run_name == "gold")
+    assert parent.data.tags["snapshot.silver.player_season_base"].isdigit()
+    arch = next(r for r in runs if r.data.tags.get("model") == "archetypes")
+    assert arch.data.tags["season"] == "2023-24"
+    assert -1 <= arch.data.metrics["silhouette"] <= 1
+    assert arch.data.params["n_clusters"] == "8"
+    sweep = mlflow.MlflowClient().get_metric_history(arch.info.run_id, "sweep_silhouette")
+    assert [m.step for m in sweep] == list(range(4, 13))
+    assert mlflow.MlflowClient().search_model_versions("name = 'nba-archetypes'")
+
+
+def test_tracking_can_be_disabled(settings, raw_frames, monkeypatch):
+    monkeypatch.setenv("NBA_MLFLOW", "0")
+    for endpoint, df in raw_frames.items():
+        write_bronze(settings, endpoint, "2023-24", df)
+    catalog = get_catalog(settings)
+    build_silver(settings, catalog, "2023-24")
+    build_gold(settings, catalog)
+    assert not (settings.lake_root / "mlflow.db").exists()

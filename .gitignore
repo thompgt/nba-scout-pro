@@ -14,3 +14,7 @@ dbt/nba_gold/logs/
 dbt/nba_gold/dbt_packages/
 logs/
 .pytest_cache/
+# MLflow default local stores if run outside the lake
+mlruns/
+mlartifacts/
+mlflow.db

@@ -66,7 +66,7 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
 - `player_season_percentiles`: within-season percentiles (0–100) among qualified players.
 - `player_game_form`: rolling 10-game form features that use **only prior games**, so they are safe as ML features.
 - `player_shot_bins` / `player_shot_zones`: a 2 ft half-court shot grid and zone splits from every field-goal attempt (one `nba_api` call per team per season).
-- `player_archetypes`: K-Means archetypes and 2D PCA coordinates per season, built in Python after dbt.
+- `player_archetypes`: K-Means archetypes and 2D PCA coordinates per season, built in Python after dbt. Each cluster gets its own name (clusters are matched one-to-one to archetype profiles; one with no good match gets a plain label such as "Rotation Big").
 - `player_true_impact`: each player's effect on team margin per 48 minutes with every teammate and opponent held constant. The main estimate is a network adjusted plus-minus: all players in a season are solved jointly from team-game margins and each player's own plus-minus, with shared floor time estimated from minutes. It uses a ridge penalty toward a box-score prior and is split into offense and defense. Two per-player cross-checks are included: double ML that controls for each main teammate's availability individually, and propensity weighting on the same teammate-by-teammate availability. Both use pre-game expected minutes, which keeps garbage time out, and run only for rotation players.
 
 ### Run it
@@ -80,6 +80,19 @@ python -m pipeline publish              # republish gold to Neon
 python -m pytest                        # offline tests (synthetic data, no network)
 ```
 Data lives in `lake/` (git-ignored). Set `NBA_LAKE_ROOT` to move it.
+
+### Experiment tracking (MLflow)
+
+Every gold build is recorded in [MLflow](https://mlflow.org) (open source, runs locally, no account). The run is tagged with the Iceberg snapshot id of each silver table it read, and it has a nested run per model and season:
+
+- **Archetypes:** settings, silhouette score, inertia, PCA explained variance, cluster sizes, a silhouette sweep over 4-12 clusters (`sweep_silhouette`, step = k), the output table, and the fitted scaler + K-Means saved as a new version of the registered model `nba-archetypes`.
+- **True impact:** settings, the cross-validated ridge lambda, home-court term, residual SD, share of identifiable players, median standard error, and how closely the double ML and propensity cross-checks agree with the network estimate.
+
+Runs are stored in `lake/mlflow.db` with files in `lake/mlartifacts/` (both git-ignored). Set `MLFLOW_TRACKING_URI` to use another server, or `NBA_MLFLOW=0` to turn tracking off. Browse the runs with:
+
+```
+mlflow ui --backend-store-uri sqlite:///lake/mlflow.db
+```
 
 ### Security
 - Secrets come only from environment variables (`.env` is git-ignored). Connection strings are never logged.

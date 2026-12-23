@@ -8,6 +8,7 @@ import os
 import duckdb
 from pyiceberg.catalog import Catalog
 
+from . import tracking
 from .archetypes import build_archetypes
 from .catalog import write_table
 from .impact import build_impact
@@ -78,4 +79,8 @@ def export_gold(settings: Settings, catalog: Catalog) -> dict[str, int]:
 def build_gold(settings: Settings, catalog: Catalog) -> dict[str, int]:
     stage_silver(settings, catalog)
     run_dbt(settings)
-    return export_gold(settings, catalog)
+    tags = tracking.snapshot_tags(catalog, [c.identifier for c in CONTRACTS.values()]) if tracking.enabled() else {}
+    with tracking.pipeline_run(settings, tags):
+        counts = export_gold(settings, catalog)
+        tracking.log_metrics({f"rows.{k}": v for k, v in counts.items()})
+    return counts
