@@ -12,8 +12,9 @@ const fmt = (v: number | null) => (v == null ? "–" : `${v > 0 ? "+" : ""}${v.t
 /** 90% intervals from both estimators, one row per player. Server-rendered SVG, no client JS. */
 export default function ForestPlot({ rows, focus }: { rows: ImpactRow[]; focus: number }) {
   const values = rows.flatMap((r) => [r.psm_lo, r.psm_hi, r.dml_lo, r.dml_hi]).filter((v): v is number => v != null);
-  const lim = Math.max(10, Math.ceil(Math.max(...values.map(Math.abs), 0) / 5) * 5);
-  const x = (v: number) => LEFT + ((v + lim) / (2 * lim)) * PLOT;
+  // small samples produce a few very wide intervals: cap the axis so typical rows stay readable, clip the rest
+  const lim = Math.min(20, Math.max(10, Math.ceil(Math.max(...values.map(Math.abs), 0) / 5) * 5));
+  const x = (v: number) => LEFT + ((Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim)) * PLOT;
   const height = rows.length * ROW + 40;
   const ticks = Array.from({ length: (2 * lim) / 5 + 1 }, (_, i) => -lim + i * 5);
 
@@ -22,7 +23,7 @@ export default function ForestPlot({ rows, focus }: { rows: ImpactRow[]; focus: 
       <div className="mb-2 flex gap-4 text-xs text-slate-400">
         <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded" style={{ background: PSM }} /> Propensity score matching</span>
         <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded" style={{ background: DML }} /> Double ML</span>
-        <span>dot = estimate, bar = 90% interval</span>
+        <span>dot = estimate, bar = 90% interval (clipped at the axis)</span>
       </div>
       <svg viewBox={`0 0 ${WIDTH} ${height}`} className="w-full min-w-[640px]" role="img" aria-label="Forest plot of causal impact estimates">
         {ticks.map((t) => (

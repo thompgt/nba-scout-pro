@@ -60,4 +60,6 @@ export type ImpactRow = PlayerOption & {
   overlap_min: number | null;
   overlap_max: number | null;
   true_impact: number | null;
+  /** true_impact shrunk toward 0 by its uncertainty (empirical Bayes); computed in the app for ranking */
+  shrunk?: number | null;
 };

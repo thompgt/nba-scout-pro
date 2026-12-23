@@ -10,6 +10,17 @@ import ImpactTable from "./ImpactTable";
 
 const DEFAULT_PLAYER = 2544; // LeBron James
 const FOREST_ROWS = 25;
+/** Prior SD of true player impact (points of margin per game). Plausible effects rarely exceed ~±10. */
+const PRIOR_SD = 4;
+
+/** Normal-normal shrinkage: estimate * tau^2 / (tau^2 + se^2). Noisy small-sample estimates move toward 0,
+ *  so the leaderboard ranks evidence rather than luck. The SE is the larger of the DML SE and the PSM interval's. */
+function shrink(r: ImpactRow): number | null {
+  if (r.true_impact == null) return null;
+  const psmSe = r.psm_lo != null && r.psm_hi != null ? (r.psm_hi - r.psm_lo) / (2 * 1.645) : 0;
+  const se = Math.max(r.dml_se ?? 0, psmSe, 0.5);
+  return (r.true_impact * PRIOR_SD ** 2) / (PRIOR_SD ** 2 + se ** 2);
+}
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const signed = (v: number | null | undefined, d = 1) => (v == null ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(d)}`);
 
@@ -46,7 +57,8 @@ function Detail({ r }: { r: ImpactRow }) {
         <Stat label="Naive on/off" value={signed(r.naive_on_off)} hint={`${signed(r.on_margin)} on, ${signed(r.off_margin)} off`} tone="text-slate-300" />
         <Stat label="PSM (ATE)" value={signed(r.psm_ate)} hint={r.psm_lo != null ? `90% [${signed(r.psm_lo)}, ${signed(r.psm_hi)}]` : "not identifiable"} tone="text-amber-300" />
         <Stat label="Double ML (θ)" value={signed(r.dml_theta)} hint={r.dml_se != null ? `90% [${signed(r.dml_lo)}, ${signed(r.dml_hi)}]` : "not identifiable"} tone="text-violet-300" />
-        <Stat label="True impact" value={signed(r.true_impact)} hint={adjustment != null ? `${signed(adjustment)} vs raw +/-` : undefined} />
+        <Stat label="True impact" value={signed(r.true_impact)}
+              hint={adjustment != null ? `${signed(adjustment)} vs raw +/- · shrunk ${signed(r.shrunk)}` : undefined} />
       </div>
       {r.identifiable ? (
         <ul className="space-y-1 text-sm text-slate-400">
@@ -121,8 +133,13 @@ export default async function ImpactDashboard({ searchParams }: { searchParams: 
   const query = impactSearchSchema.parse({ season: first(raw.season), team: first(raw.team), p: first(raw.p) });
 
   const seasons = await getSeasons();
-  const season = query.season && seasons.includes(query.season) ? query.season : seasons[0];
-  const rows = season ? await getImpact(season) : [];
+  const bySeason = await Promise.all(seasons.map(getImpact));
+  // default to the season with the most estimable players (a young season has too few missed games)
+  const best = seasons[bySeason.reduce((bi, r, i, all) => (r.filter((x) => x.identifiable).length > all[bi].filter((x) => x.identifiable).length ? i : bi), 0)];
+  const season = query.season && seasons.includes(query.season) ? query.season : best;
+  const rows = (bySeason[seasons.indexOf(season)] ?? [])
+    .map((r) => ({ ...r, shrunk: shrink(r) }))
+    .sort((a, b) => (b.shrunk ?? -Infinity) - (a.shrunk ?? -Infinity));
   if (rows.length === 0) {
     return (
       <Card title="No impact estimates yet">
@@ -154,11 +171,11 @@ export default async function ImpactDashboard({ searchParams }: { searchParams: 
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <Card
           title={team ? `${team}: causal impact` : `Top ${FOREST_ROWS} by true impact`}
-          subtitle="Both estimators side by side. Overlapping intervals that exclude 0 are the strongest evidence."
+          subtitle="Ranked by the uncertainty-shrunk estimate, so the top is backed by evidence and not small-sample luck. Overlapping intervals that exclude 0 are the strongest evidence."
         >
           <ForestPlot rows={forest} focus={focusId} />
         </Card>
-        <Card title="Context matters" subtitle="Raw plus-minus vs true impact, colored by supporting-cast strength">
+        <Card title="Context matters" subtitle="Raw plus-minus vs shrunk true impact, colored by supporting-cast strength">
           <ContextScatter rows={rows} focus={focusId} />
         </Card>
       </div>
