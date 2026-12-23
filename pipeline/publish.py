@@ -32,6 +32,8 @@ def neon_url() -> URL:
         raise RuntimeError("Neon URL must be a postgresql:// URL")
     if url.query.get("sslmode") not in SAFE_SSL:
         url = url.update_query_dict({"sslmode": "require"})
+    if url.drivername == "postgresql":  # SQLAlchemy 2.1 defaults to psycopg 3; we ship psycopg2
+        url = url.set(drivername="postgresql+psycopg2")
     return url
 
 
