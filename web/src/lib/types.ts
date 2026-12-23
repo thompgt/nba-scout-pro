@@ -34,3 +34,30 @@ export const PERCENTILE_LABELS: Record<string, string> = {
   stl_per100_pctl: "STL/100",
   blk_per100_pctl: "BLK/100",
 };
+
+/** gold.player_true_impact: causal effect of a player being available on his team's margin (pipeline/impact.py). */
+export type ImpactRow = PlayerOption & {
+  season: string;
+  games_on: number;
+  games_off: number;
+  identifiable: boolean;
+  plus_minus_pg: number | null;
+  net_rating: number | null;
+  on_margin: number | null;
+  off_margin: number | null;
+  naive_on_off: number | null;
+  cast_pctl: number | null;
+  psm_ate: number | null;
+  psm_lo: number | null;
+  psm_hi: number | null;
+  psm_matched_share: number | null;
+  smd_before: number | null;
+  smd_after: number | null;
+  dml_theta: number | null;
+  dml_se: number | null;
+  dml_lo: number | null;
+  dml_hi: number | null;
+  overlap_min: number | null;
+  overlap_max: number | null;
+  true_impact: number | null;
+};
