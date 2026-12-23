@@ -1,6 +1,7 @@
-import { getArchetypeMap, getImpact, getPlayers, getProfile, getSeasons, getShotBins, getShotZones } from "@/lib/data";
+import { getArchetypeMap, getArchetypeMix, getImpact, getPlayers, getProfile, getSeasons, getShotBins, getShotZones } from "@/lib/data";
 import { searchSchema } from "@/lib/validation";
 import ArchetypeMap from "./ArchetypeMap";
+import ArchetypeMix from "./ArchetypeMix";
 import Card from "./Card";
 import Controls from "./Controls";
 import ImpactHeadToHead from "./impact/ImpactHeadToHead";
@@ -38,7 +39,7 @@ export default async function Dashboard({ searchParams }: { searchParams: PagePr
   const bId = pick(query.b, DEFAULT_B, 1);
   if (!aId || !bId) return <Card title="Not enough qualified players in this season yet" />;
 
-  const [a, b, map, binsA, binsB, zonesA, zonesB, impactRaw] = await Promise.all([
+  const [a, b, map, binsA, binsB, zonesA, zonesB, impactRaw, mixA, mixB] = await Promise.all([
     getProfile(season, aId),
     getProfile(season, bId),
     getArchetypeMap(season),
@@ -47,6 +48,8 @@ export default async function Dashboard({ searchParams }: { searchParams: PagePr
     getShotZones(season, aId),
     getShotZones(season, bId),
     getImpact(season),
+    getArchetypeMix(season, aId),
+    getArchetypeMix(season, bId),
   ]);
   const impact = enrichImpact(impactRaw);
   const impactA = impact.find((r) => r.player_id === aId);
@@ -71,6 +74,10 @@ export default async function Dashboard({ searchParams }: { searchParams: PagePr
           <StatBars a={a} b={b} />
         </Card>
       </div>
+
+      <Card title="Archetype mix" subtitle="Each player's style as a blend of this season's archetypes (PyTorch autoencoder on the same stats as the archetype map)">
+        <ArchetypeMix a={mixA} b={mixB} nameA={a.player_name} nameB={b.player_name} hardA={a.archetype} hardB={b.archetype} />
+      </Card>
 
       <Card title="True Impact" subtitle="Value per 48 minutes with every teammate and opponent held constant (network model, with a double ML cross-check), as season percentiles">
         <ImpactHeadToHead a={impactA} b={impactB} season={season} />

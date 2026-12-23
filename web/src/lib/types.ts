@@ -20,6 +20,7 @@ export type Profile = PlayerOption & {
   percentiles: Record<string, number>;
 };
 
+export type ArchetypeWeight = { archetype: string; weight: number };
 export type ArchetypePoint = { player_id: number; player_name: string; archetype: string; pc1: number; pc2: number };
 export type ShotBin = { bin_x: number; bin_y: number; fga: number; fgm: number };
 export type ShotZone = { shot_zone_basic: string; fga: number; fgm: number; fg_pct: number; fga_share: number };

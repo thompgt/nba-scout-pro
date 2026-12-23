@@ -1,9 +1,8 @@
 "use client";
 
 import { CartesianGrid, Legend, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
+import { ARCHETYPE_PALETTE as PALETTE } from "@/lib/archetypes";
 import type { ArchetypePoint } from "@/lib/types";
-
-const PALETTE = ["#a78bfa", "#34d399", "#fbbf24", "#60a5fa", "#f87171", "#2dd4bf", "#fb923c", "#94a3b8"];
 
 type TooltipProps = { active?: boolean; payload?: { payload: ArchetypePoint }[] };
 function PointTooltip({ active, payload }: TooltipProps) {

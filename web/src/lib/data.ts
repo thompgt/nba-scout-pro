@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { sql } from "./db";
-import type { ArchetypePoint, ImpactRow, PlayerOption, Profile, ShotBin, ShotZone } from "./types";
+import type { ArchetypePoint, ArchetypeWeight, ImpactRow, PlayerOption, Profile, ShotBin, ShotZone } from "./types";
 
 // Gold tables change only when the pipeline publishes, so cache reads for hours.
 // After a publish, call revalidateTag("gold") (or redeploy) to refresh immediately.
@@ -53,6 +53,18 @@ export async function getArchetypeMap(season: string): Promise<ArchetypePoint[]>
     select player_id::int as player_id, player_name, archetype, pc1::float8 as pc1, pc2::float8 as pc2
     from gold.player_archetypes where season = ${season}`;
   return rows as unknown as ArchetypePoint[];
+}
+
+/** Soft archetypes: the player's style as a mix of the season's archetypes (PyTorch, pipeline/soft_archetypes.py). */
+export async function getArchetypeMix(season: string, playerId: number): Promise<ArchetypeWeight[]> {
+  "use cache";
+  goldCache();
+  const rows = await sql`
+    select archetype, weight::float8 as weight
+    from gold.player_archetype_mix
+    where season = ${season} and player_id = ${playerId}
+    order by weight desc`;
+  return rows as unknown as ArchetypeWeight[];
 }
 
 export async function getShotBins(season: string, playerId: number): Promise<ShotBin[]> {
