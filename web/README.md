@@ -19,7 +19,7 @@ npm run dev                  # http://localhost:3000
 ## How it works
 - `src/lib/data.ts`: server-only gold queries, cached with `"use cache"` for hours (tag `gold`). Values are always sent as bind parameters.
 - `src/components/Dashboard.tsx`: validates `?season=&a=&b=` with zod and falls back to defaults, then renders the comparison.
-- Charts: a percentile radar, box-score bars (per game or per 36), SVG shot charts from `gold.player_shot_bins` and `player_shot_zones`, and the archetype map from `gold.player_archetypes`.
+- Charts: a percentile radar, box-score bars (per game or per 36), SVG shot charts from `gold.player_shot_bins` and `player_shot_zones`, the archetype map from `gold.player_archetypes`, and an archetype mix card (stacked bars and style overlap) from `gold.player_archetype_mix`.
 - **Models tab** (`/models`, developer tool): reads the pipeline's local MLflow store directly with Node's built-in `node:sqlite` (read-only, no MLflow server needed) and shows how the archetype and true-impact models changed across pipeline builds: metric trends per season, the silhouette sweep against the cluster count in use, the Iceberg snapshots the latest build trained on, registered `nba-archetypes` versions, and run history with changed settings highlighted. Shown in `next dev`; hidden (404) in production builds unless `NEXT_PUBLIC_MODELS_TAB=1`. Code: `src/lib/mlflow.ts`, `src/components/models/`.
 - `POST /api/report`: same-origin only, rate limited, strict zod body (`season`, `a`, `b`). The prompt is built from gold data, not user text. It tries Gemini models in order with timeouts and caches successful reports for a day.
 
