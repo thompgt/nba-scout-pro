@@ -1,36 +1,26 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NBA Scout Pro — web
 
-## Getting Started
+The Next.js 16 (App Router, Cache Components) and Tailwind CSS v4 front end for NBA Scout Pro. It reads the Neon `gold` schema that the Python pipeline publishes (`python -m pipeline run` in the repo root).
 
-First, run the development server:
-
+## Run locally
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # then fill in the values
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Variable | Purpose |
+|---|---|
+| `NEON_DATABASE_URL` | Neon connection string. Use the read-only `nba_app` role from `../sql/neon_roles.sql`. |
+| `GEMINI_API_KEY` | Server-only key for the AI scouting report. Optional: without it the report returns 503. |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How it works
+- `src/lib/data.ts`: server-only gold queries, cached with `"use cache"` for hours (tag `gold`). Values are always sent as bind parameters.
+- `src/components/Dashboard.tsx`: validates `?season=&a=&b=` with zod and falls back to defaults, then renders the comparison.
+- Charts: a percentile radar, box-score bars (per game or per 36), SVG shot charts from `gold.player_shot_bins` and `player_shot_zones`, and the archetype map from `gold.player_archetypes`.
+- `POST /api/report`: same-origin only, rate limited, strict zod body (`season`, `a`, `b`). The prompt is built from gold data, not user text. It tries Gemini models in order with timeouts and caches successful reports for a day.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Security
+- A CSP, `X-Frame-Options: DENY`, `nosniff`, HSTS, and a referrer and permissions policy are set in `next.config.ts`.
+- Secrets live only in server modules (`import "server-only"`). Nothing is exposed with a `NEXT_PUBLIC_` prefix.
+- Images are limited to `cdn.nba.com/headshots/**`.
