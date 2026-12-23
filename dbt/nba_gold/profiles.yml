@@ -1,0 +1,8 @@
+# No secrets here: the DuckDB file path comes from the environment (set by the pipeline CLI).
+nba_gold:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('NBA_DUCKDB_PATH') }}"
+      threads: 4

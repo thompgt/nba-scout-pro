@@ -1,0 +1,28 @@
+version: 2
+models:
+  - name: gold_player_season_profile
+    description: Player-season profile with per-game and per-100-possession rates.
+    columns:
+      - name: player_season_key
+        tests: [unique, not_null]
+      - name: player_id
+        tests: [not_null]
+      - name: season
+        tests: [not_null]
+      - name: poss
+        tests: [not_null]
+  - name: gold_player_season_percentiles
+    description: Within-season percentiles for qualified players.
+    columns:
+      - name: player_season_key
+        tests:
+          - unique
+          - not_null
+          - relationships: {to: ref('gold_player_season_profile'), field: player_season_key}
+  - name: gold_player_game_form
+    description: Leakage-safe rolling 10-game form features per player-game.
+    columns:
+      - name: player_game_key
+        tests: [unique, not_null]
+      - name: game_date
+        tests: [not_null]
