@@ -57,7 +57,7 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
 - `player_season_percentiles`: within-season percentiles (0–100) among qualified players.
 - `player_game_form`: rolling 10-game form features that use **only prior games**, so they are safe as ML features.
 - `player_shot_bins` / `player_shot_zones`: a 2 ft half-court shot grid and zone splits from every field-goal attempt (one `nba_api` call per team per season).
-- `player_archetypes`: K-Means archetypes and 2D PCA coordinates per season, built in Python after dbt.
+- `player_archetypes`: K-Means archetypes and 2D PCA coordinates per season, built in Python after dbt. Each cluster gets its own name (clusters are matched one-to-one to archetype profiles; one with no good match gets a plain label such as "Rotation Big").
 - `player_true_impact`: each player's effect on team margin per 48 minutes with every teammate and opponent held constant. The main estimate is a network adjusted plus-minus: all players in a season are solved jointly from team-game margins and each player's own plus-minus, with shared floor time estimated from minutes. It uses a ridge penalty toward a box-score prior and is split into offense and defense. Two per-player cross-checks are included: double ML that controls for each main teammate's availability individually, and propensity weighting on the same teammate-by-teammate availability. Both use pre-game expected minutes, which keeps garbage time out, and run only for rotation players.
 
 ### Run it

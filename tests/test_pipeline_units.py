@@ -64,3 +64,44 @@ def test_missing_bronze_column_fails_loudly(raw_frames):
     contract = CONTRACTS["player_season_advanced"]
     with pytest.raises(ValueError, match="missing columns"):
         clean(contract, raw_frames["player_season_advanced"].drop(columns=["POSS"]), "2023-24", "ts")
+
+
+def test_archetype_names_are_distinct_and_match_profiles():
+    import numpy as np
+
+    from pipeline.archetypes import AVERAGE_NAME, FEATURES, name_clusters
+
+    def center(**z):
+        return [z.get(f.split("_")[0], 0.0) for f in FEATURES]
+
+    centers = np.array([
+        center(ast=2.0, usg=2.0, pts=1.0),   # creator
+        center(oreb=2.0, blk=2.0),           # big
+        center(dreb=2.0),                    # rebounder
+        center(),                            # league average
+        center(ast=2.0, usg=2.0, pts=0.9),   # a second creator: still gets its own name
+    ])
+    names = name_clusters(centers)
+    assert len(set(names)) == len(names)
+    assert names[0] == "Offensive Engine"
+    assert names[1] == "Rim-Running Big"
+    assert names[2] == "Glass Cleaner"
+    assert names[3] == AVERAGE_NAME
+    # more clusters than names: extras are numbered instead of repeated
+    many = name_clusters(np.random.default_rng(0).normal(size=(10, len(FEATURES))))
+    assert len(set(many)) == 10
+
+
+def test_weak_fit_cluster_gets_role_label_not_a_wrong_archetype():
+    import numpy as np
+
+    from pipeline.archetypes import FEATURES, name_clusters
+
+    def center(**z):
+        return [z.get(f.split("_")[0], 0.0) for f in FEATURES]
+
+    # two big-man clusters: the clear one is a Rim-Running Big, the mild one must not borrow a guard/wing name
+    names = name_clusters(np.array([center(oreb=2.0, blk=2.0, dreb=1.5), center(oreb=0.5, dreb=0.5, blk=0.5),
+                                    center(dreb=2.5), center(ast=2.0, usg=2.0, pts=1.5)]))
+    assert names[0] == "Rim-Running Big" and names[2] == "Glass Cleaner" and names[3] == "Offensive Engine"
+    assert names[1] == "Rotation Big"
