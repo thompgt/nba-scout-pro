@@ -62,4 +62,6 @@ export type ImpactRow = PlayerOption & {
   true_impact: number | null;
   /** true_impact shrunk toward 0 by its uncertainty (empirical Bayes); computed in the app for ranking */
   shrunk?: number | null;
+  /** season percentiles (0-100) of the impact metrics among players with an estimate; computed in the app */
+  pctl?: Partial<Record<"plus_minus_pg" | "naive_on_off" | "psm_ate" | "dml_theta" | "true_impact" | "shrunk", number | null>>;
 };

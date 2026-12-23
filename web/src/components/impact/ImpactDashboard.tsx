@@ -1,28 +1,18 @@
 import Image from "next/image";
 import { getImpact, getSeasons } from "@/lib/data";
+import { enrichImpact, ordinal, signed } from "@/lib/impact";
 import type { ImpactRow } from "@/lib/types";
 import { impactSearchSchema } from "@/lib/validation";
 import Card from "../Card";
 import ContextScatter from "./ContextScatter";
 import ForestPlot from "./ForestPlot";
 import ImpactControls from "./ImpactControls";
+import ImpactPercentiles from "./ImpactPercentiles";
 import ImpactTable from "./ImpactTable";
 
 const DEFAULT_PLAYER = 2544; // LeBron James
 const FOREST_ROWS = 25;
-/** Prior SD of true player impact (points of margin per game). Plausible effects rarely exceed ~±10. */
-const PRIOR_SD = 4;
-
-/** Normal-normal shrinkage: estimate * tau^2 / (tau^2 + se^2). Noisy small-sample estimates move toward 0,
- *  so the leaderboard ranks evidence rather than luck. The SE is the larger of the DML SE and the PSM interval's. */
-function shrink(r: ImpactRow): number | null {
-  if (r.true_impact == null) return null;
-  const psmSe = r.psm_lo != null && r.psm_hi != null ? (r.psm_hi - r.psm_lo) / (2 * 1.645) : 0;
-  const se = Math.max(r.dml_se ?? 0, psmSe, 0.5);
-  return (r.true_impact * PRIOR_SD ** 2) / (PRIOR_SD ** 2 + se ** 2);
-}
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const signed = (v: number | null | undefined, d = 1) => (v == null ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(d)}`);
 
 function Stat({ label, value, hint, tone = "text-slate-100" }: { label: string; value: string; hint?: string; tone?: string }) {
   return (
@@ -35,7 +25,7 @@ function Stat({ label, value, hint, tone = "text-slate-100" }: { label: string; 
 }
 
 function Detail({ r }: { r: ImpactRow }) {
-  const adjustment = r.true_impact != null && r.plus_minus_pg != null ? r.true_impact - r.plus_minus_pg : null;
+  const shift = r.pctl?.shrunk != null && r.pctl?.plus_minus_pg != null ? r.pctl.shrunk - r.pctl.plus_minus_pg : null;
   const agree =
     r.psm_ate != null && r.dml_theta != null && Math.sign(r.psm_ate) === Math.sign(r.dml_theta);
   return (
@@ -55,11 +45,26 @@ function Detail({ r }: { r: ImpactRow }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat label="Raw plus-minus / game" value={signed(r.plus_minus_pg)} hint="on-court, no context" tone="text-slate-300" />
         <Stat label="Naive on/off" value={signed(r.naive_on_off)} hint={`${signed(r.on_margin)} on, ${signed(r.off_margin)} off`} tone="text-slate-300" />
-        <Stat label="PSM (ATE)" value={signed(r.psm_ate)} hint={r.psm_lo != null ? `90% [${signed(r.psm_lo)}, ${signed(r.psm_hi)}]` : "not identifiable"} tone="text-amber-300" />
-        <Stat label="Double ML (θ)" value={signed(r.dml_theta)} hint={r.dml_se != null ? `90% [${signed(r.dml_lo)}, ${signed(r.dml_hi)}]` : "not identifiable"} tone="text-violet-300" />
+        <Stat label="PSM (ATE)" value={signed(r.psm_ate)} hint={r.psm_lo != null ? `90% [${signed(r.psm_lo)}, ${signed(r.psm_hi)}] · ${ordinal(r.pctl?.psm_ate)} pctl` : "not identifiable"} tone="text-amber-300" />
+        <Stat label="Double ML (θ)" value={signed(r.dml_theta)} hint={r.dml_se != null ? `90% [${signed(r.dml_lo)}, ${signed(r.dml_hi)}] · ${ordinal(r.pctl?.dml_theta)} pctl` : "not identifiable"} tone="text-violet-300" />
         <Stat label="True impact" value={signed(r.true_impact)}
-              hint={adjustment != null ? `${signed(adjustment)} vs raw +/- · shrunk ${signed(r.shrunk)}` : undefined} />
+              hint={r.identifiable ? `${ordinal(r.pctl?.shrunk)} percentile · shrunk ${signed(r.shrunk)}` : undefined} />
       </div>
+      {r.identifiable && (
+        <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+          <p className="mb-3 text-sm text-slate-300">
+            Season percentile among the players with an estimate.
+            {shift != null && (
+              <> Accounting for context moves him{" "}
+                <span className={shift >= 0 ? "text-emerald-300" : "text-rose-300"}>
+                  {shift >= 0 ? "up" : "down"} {Math.abs(shift)} percentile points
+                </span>{" "}
+                from raw plus-minus.</>
+            )}
+          </p>
+          <ImpactPercentiles series={[{ row: r, color: "#38bdf8" }]} />
+        </div>
+      )}
       {r.identifiable ? (
         <ul className="space-y-1 text-sm text-slate-400">
           <li>
@@ -137,9 +142,7 @@ export default async function ImpactDashboard({ searchParams }: { searchParams: 
   // default to the season with the most estimable players (a young season has too few missed games)
   const best = seasons[bySeason.reduce((bi, r, i, all) => (r.filter((x) => x.identifiable).length > all[bi].filter((x) => x.identifiable).length ? i : bi), 0)];
   const season = query.season && seasons.includes(query.season) ? query.season : best;
-  const rows = (bySeason[seasons.indexOf(season)] ?? [])
-    .map((r) => ({ ...r, shrunk: shrink(r) }))
-    .sort((a, b) => (b.shrunk ?? -Infinity) - (a.shrunk ?? -Infinity));
+  const rows = enrichImpact(bySeason[seasons.indexOf(season)] ?? []);
   if (rows.length === 0) {
     return (
       <Card title="No impact estimates yet">
