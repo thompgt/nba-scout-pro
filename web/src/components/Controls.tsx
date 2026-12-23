@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import type { PlayerOption } from "@/lib/types";
+import PlayerPicker from "./PlayerPicker";
 
 type Props = { seasons: string[]; players: PlayerOption[]; season: string; a: number; b: number };
 
@@ -36,20 +37,14 @@ export default function Controls({ seasons, players, season, a, b }: Props) {
         </select>
       </label>
       {(["a", "b"] as const).map((side) => (
-        <label key={side} className="flex flex-col gap-1 text-xs font-medium text-slate-400">
-          <span className={side === "a" ? "text-player-a" : "text-player-b"}>Player {side.toUpperCase()}</span>
-          <select
-            className={selectClass}
-            value={side === "a" ? a : b}
-            onChange={(e) => go({ [side]: Number(e.target.value) })}
-          >
-            {players.map((p) => (
-              <option key={p.player_id} value={p.player_id}>
-                {p.player_name} ({p.team_abbreviation})
-              </option>
-            ))}
-          </select>
-        </label>
+        <PlayerPicker
+          key={side}
+          label={`Player ${side.toUpperCase()}`}
+          labelClass={side === "a" ? "text-player-a" : "text-player-b"}
+          players={players}
+          value={side === "a" ? a : b}
+          onChange={(id) => go({ [side]: id })}
+        />
       ))}
     </div>
   );
