@@ -6,6 +6,9 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { href: "/", label: "Player A vs B" },
   { href: "/impact", label: "True Impact" },
+  // Developer tab: reads the local MLflow store, so it is only shown where the page is enabled (see lib/mlflow.ts).
+  ...(process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_MODELS_TAB === "1"
+    ? [{ href: "/models", label: "Models" }] : []),
 ];
 
 export default function Nav() {
