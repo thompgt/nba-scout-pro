@@ -3,16 +3,17 @@
 import { useMemo, useState } from "react";
 import type { ImpactRow } from "@/lib/types";
 
-type Key = "player_name" | "games_off" | "plus_minus_pg" | "naive_on_off" | "psm_ate" | "dml_theta" | "true_impact" | "cast_pctl";
+type Key = "player_name" | "exp_min" | "plus_minus_pg" | "apm_off" | "apm_def" | "dml_theta" | "psm_ate" | "true_impact" | "cast_pctl";
 const COLUMNS: { key: Key; label: string; title: string }[] = [
   { key: "player_name", label: "Player", title: "" },
-  { key: "games_off", label: "Missed", title: "Team games he missed (the comparison group)" },
-  { key: "plus_minus_pg", label: "Raw +/-", title: "On-court plus-minus per game: ignores teammates" },
-  { key: "naive_on_off", label: "Naive on/off", title: "Team margin when he plays minus when he sits, unadjusted" },
-  { key: "psm_ate", label: "PSM", title: "Propensity score matching estimate (ATE)" },
-  { key: "dml_theta", label: "DML", title: "Double ML estimate (partially linear)" },
-  { key: "true_impact", label: "True impact", title: "Average of the two causal estimates" },
-  { key: "cast_pctl", label: "Cast pctl", title: "Supporting-cast strength when he plays (percentile)" },
+  { key: "exp_min", label: "Exp. min", title: "Pre-game expected minutes (previous 10 games)" },
+  { key: "plus_minus_pg", label: "Raw +/-", title: "On-court plus-minus per game: ignores teammates and opponents" },
+  { key: "apm_off", label: "Off", title: "Offensive value per 48 (network model)" },
+  { key: "apm_def", label: "Def", title: "Defensive value per 48 (network model, positive = good)" },
+  { key: "dml_theta", label: "DML", title: "Double ML cross-check per 48 (rotation players with missed games)" },
+  { key: "psm_ate", label: "IPW", title: "Propensity-weighting cross-check per 48" },
+  { key: "true_impact", label: "True impact", title: "Network adjusted plus-minus per 48: every teammate and opponent held constant" },
+  { key: "cast_pctl", label: "Cast pctl", title: "Supporting-cast strength (network value of teammates), percentile" },
 ];
 
 const signed = (v: number | null) => (v == null ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(1)}`);
@@ -52,14 +53,13 @@ export default function ImpactTable({ rows, focus }: { rows: ImpactRow[]; focus:
               <td className="px-3 py-1.5 text-slate-200">
                 {r.player_name} <span className="text-xs text-slate-500">{r.team_abbreviation}</span>
               </td>
-              <td className="px-3 py-1.5 text-right tabular-nums text-slate-400">{r.games_off}</td>
+              <td className="px-3 py-1.5 text-right tabular-nums text-slate-400">{r.exp_min?.toFixed(0) ?? "–"}</td>
               <td className="px-3 py-1.5 text-right tabular-nums text-slate-400">{signed(r.plus_minus_pg)}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums text-slate-400">{signed(r.naive_on_off)}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums text-amber-300">{signed(r.psm_ate)}</td>
+              <td className="px-3 py-1.5 text-right tabular-nums text-emerald-300">{signed(r.apm_off)}</td>
+              <td className="px-3 py-1.5 text-right tabular-nums text-cyan-300">{signed(r.apm_def)}</td>
               <td className="px-3 py-1.5 text-right tabular-nums text-violet-300">{signed(r.dml_theta)}</td>
-              <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-slate-100">
-                {r.identifiable ? signed(r.true_impact) : <span className="text-xs font-normal text-slate-500" title="Needs ≥5 missed and ≥10 played games">n/a</span>}
-              </td>
+              <td className="px-3 py-1.5 text-right tabular-nums text-amber-300">{signed(r.psm_ate)}</td>
+              <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-slate-100">{signed(r.true_impact)}</td>
               <td className="px-3 py-1.5 text-right tabular-nums text-slate-400">{r.cast_pctl?.toFixed(0) ?? "–"}</td>
             </tr>
           ))}

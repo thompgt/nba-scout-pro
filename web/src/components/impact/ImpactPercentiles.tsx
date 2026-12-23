@@ -4,22 +4,23 @@ import type { ImpactRow } from "@/lib/types";
 const METRICS: { key: PctlMetric; label: string; note: string }[] = [
   { key: "plus_minus_pg", label: "Raw plus-minus", note: "no context" },
   { key: "naive_on_off", label: "Naive on/off", note: "no adjustment" },
-  { key: "psm_ate", label: "PSM", note: "matched games" },
-  { key: "dml_theta", label: "Double ML", note: "orthogonalized" },
-  { key: "shrunk", label: "True impact", note: "both methods, shrunk for noise" },
+  { key: "apm_off", label: "Offense", note: "network model" },
+  { key: "apm_def", label: "Defense", note: "network model" },
+  { key: "dml_theta", label: "Double ML", note: "cross-check" },
+  { key: "psm_ate", label: "Propensity weighting", note: "cross-check" },
+  { key: "true_impact", label: "True impact", note: "network, teammates + opponents held constant" },
 ];
 
 export type Series = { row: ImpactRow; color: string };
 
-/** One bar per metric: where each player ranks in the season (0 = worst, 100 = best) among players with a
- *  causal estimate. Reading down the bars shows how much context changes the picture. */
+/** One bar per metric: where each player ranks in the season (0 = worst, 100 = best) among qualified players. Reading down the bars shows how much context changes the picture. */
 export default function ImpactPercentiles({ series }: { series: Series[] }) {
   return (
     <div className="space-y-3">
       {METRICS.map((m) => (
         <div key={m.key} className="grid grid-cols-[8.5rem_1fr] items-center gap-3 sm:grid-cols-[10rem_1fr_15rem]">
           <div>
-            <p className={`text-sm ${m.key === "shrunk" ? "font-semibold text-slate-100" : "text-slate-300"}`}>{m.label}</p>
+            <p className={`text-sm ${m.key === "true_impact" ? "font-semibold text-slate-100" : "text-slate-300"}`}>{m.label}</p>
             <p className="text-[11px] text-slate-500">{m.note}</p>
           </div>
           <div className="relative h-6 rounded-full bg-slate-800">

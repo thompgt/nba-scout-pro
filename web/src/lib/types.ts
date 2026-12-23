@@ -35,33 +35,42 @@ export const PERCENTILE_LABELS: Record<string, string> = {
   blk_per100_pctl: "BLK/100",
 };
 
-/** gold.player_true_impact: causal effect of a player being available on his team's margin (pipeline/impact.py). */
+/** gold.player_true_impact (pipeline/impact.py). Values are team points of margin per 48 minutes on court.
+ *  apm* = network adjusted plus-minus (every teammate and opponent held constant) = true_impact.
+ *  dml* and psm* (propensity weighting) are per-player causal cross-checks, only for rotation players with
+ *  enough missed games (identifiable). */
 export type ImpactRow = PlayerOption & {
   season: string;
   games_on: number;
   games_off: number;
+  exp_min: number | null;
   identifiable: boolean;
   plus_minus_pg: number | null;
   net_rating: number | null;
   on_margin: number | null;
   off_margin: number | null;
   naive_on_off: number | null;
+  cast_value: number | null;
   cast_pctl: number | null;
+  apm: number | null;
+  apm_se: number | null;
+  apm_off: number | null;
+  apm_def: number | null;
+  box_prior: number | null;
+  dml_theta: number | null;
+  dml_se: number | null;
+  dml_lo: number | null;
+  dml_hi: number | null;
   psm_ate: number | null;
   psm_lo: number | null;
   psm_hi: number | null;
   psm_matched_share: number | null;
   smd_before: number | null;
   smd_after: number | null;
-  dml_theta: number | null;
-  dml_se: number | null;
-  dml_lo: number | null;
-  dml_hi: number | null;
   overlap_min: number | null;
   overlap_max: number | null;
   true_impact: number | null;
-  /** true_impact shrunk toward 0 by its uncertainty (empirical Bayes); computed in the app for ranking */
-  shrunk?: number | null;
-  /** season percentiles (0-100) of the impact metrics among players with an estimate; computed in the app */
-  pctl?: Partial<Record<"plus_minus_pg" | "naive_on_off" | "psm_ate" | "dml_theta" | "true_impact" | "shrunk", number | null>>;
+  true_impact_se: number | null;
+  /** season percentiles (0-100), computed in the app */
+  pctl?: Partial<Record<"plus_minus_pg" | "naive_on_off" | "apm_off" | "apm_def" | "dml_theta" | "psm_ate" | "true_impact", number | null>>;
 };

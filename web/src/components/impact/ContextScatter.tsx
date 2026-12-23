@@ -13,7 +13,7 @@ function PointTooltip({ active, payload }: TooltipProps) {
     <div className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
       <p className="font-medium text-slate-100">{p.player_name} <span className="text-slate-500">{p.team_abbreviation}</span></p>
       <p className="text-slate-400">Raw +/- per game: {p.x.toFixed(1)}</p>
-      <p className="text-slate-400">True impact: {p.true_impact?.toFixed(1)} (shrunk {p.y.toFixed(1)})</p>
+      <p className="text-slate-400">True impact (per 48): {p.y.toFixed(1)}</p>
       <p className="text-slate-400">Supporting cast: {p.cast_pctl?.toFixed(0)}th pctl</p>
     </div>
   );
@@ -23,8 +23,8 @@ function PointTooltip({ active, payload }: TooltipProps) {
  *  colored by supporting-cast strength: weak casts (warm) tend to sit above the diagonal. */
 export default function ContextScatter({ rows, focus }: { rows: ImpactRow[]; focus: number }) {
   const points: Point[] = rows
-    .filter((r) => r.plus_minus_pg != null && r.shrunk != null)
-    .map((r) => ({ ...r, x: r.plus_minus_pg!, y: r.shrunk! }));
+    .filter((r) => r.plus_minus_pg != null && r.true_impact != null)
+    .map((r) => ({ ...r, x: r.plus_minus_pg!, y: r.true_impact! }));
   const weak = points.filter((p) => (p.cast_pctl ?? 50) < 33);
   const mid = points.filter((p) => (p.cast_pctl ?? 50) >= 33 && (p.cast_pctl ?? 50) < 67);
   const strong = points.filter((p) => (p.cast_pctl ?? 50) >= 67);
