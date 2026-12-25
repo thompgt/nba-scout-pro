@@ -1,0 +1,9 @@
+target-version = "py313"
+line-length = 120
+# The legacy Streamlit app and its helper scripts are due to be retired (docs/PLAN.md), so they are not linted.
+extend-exclude = ["app.py", "ai_analyst.py", "database.py", "gold_data.py", "inspect_cols.py", "list_models.py",
+                  "ml_engine.py", "save_viz.py", "test_pipeline.py"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE", "S110"]
+ignore = ["E501", "B905"]  # long SQL/prose lines; zip() over arrays that are equal length by construction

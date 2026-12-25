@@ -11,10 +11,10 @@ from pyiceberg.catalog import Catalog
 from . import tracking
 from .archetypes import build_archetypes
 from .catalog import write_table
-from .impact import build_impact
-from .soft_archetypes import build_soft_archetypes
 from .config import REPO_ROOT, Settings
+from .impact import build_impact
 from .schemas import CONTRACTS
+from .soft_archetypes import build_soft_archetypes
 
 log = logging.getLogger(__name__)
 

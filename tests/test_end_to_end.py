@@ -6,7 +6,6 @@ from pipeline.gold import GOLD_TABLES, build_gold
 from pipeline.silver import build_silver
 
 
-
 def test_bronze_to_gold_iceberg(settings, raw_frames):
     for endpoint, df in raw_frames.items():
         write_bronze(settings, endpoint, "2023-24", df)
