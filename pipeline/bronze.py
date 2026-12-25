@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date, datetime, timezone
+from collections.abc import Callable
+from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Callable
 
 import pandas as pd
 import pyarrow as pa
@@ -53,7 +53,7 @@ def _fetch_shots(season: str) -> pd.DataFrame:
 
     frames = []
     for team in teams.get_teams():
-        frames.append(_with_retries(lambda: shotchartdetail.ShotChartDetail(
+        frames.append(_with_retries(lambda team=team: shotchartdetail.ShotChartDetail(
             team_id=team["id"], player_id=0, context_measure_simple="FGA", season_nullable=season,
             season_type_all_star="Regular Season", timeout=API_TIMEOUT_S).get_data_frames()[0],
             f"shots[{season}][{team['abbreviation']}]"))
@@ -87,7 +87,7 @@ def write_bronze(settings: Settings, endpoint: str, season: str, df: pd.DataFram
     if endpoint not in ENDPOINTS:
         raise ValueError(f"Unknown endpoint {endpoint!r}")
     validate_season(season)
-    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     out_dir = safe_child(settings.bronze_root, endpoint, f"season={season}")
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"ingested_at={ts}.parquet"
@@ -108,7 +108,7 @@ def ingest_season(settings: Settings, season: str) -> dict[str, Path] | None:
     validate_season(season)
     frames = {}
     for name, fetch in ENDPOINTS.items():
-        df = _with_retries(lambda: fetch(season), f"{name}[{season}]")
+        df = _with_retries(lambda fetch=fetch: fetch(season), f"{name}[{season}]")
         time.sleep(POLITE_DELAY_S)
         if df.empty:
             log.info("%s has no %s data; skipping season", season, name)

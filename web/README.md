@@ -7,6 +7,7 @@ The Next.js 16 (App Router, Cache Components) and Tailwind CSS v4 front end for 
 cp .env.example .env.local   # then fill in the values
 npm install
 npm run dev                  # http://localhost:3000
+npm run lint && npm run typecheck   # the checks CI runs
 ```
 
 | Variable | Purpose |

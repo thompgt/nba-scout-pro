@@ -18,6 +18,9 @@ An end-to-end NBA Player Analytics & Comparison application.
 - **Web App (Next.js + Tailwind):** [`web/`](web/README.md) has a fast, cached comparison dashboard (team-filtered, searchable player picker, percentile radar, box score, SVG shot charts, archetype map, AI report) and a **True Impact** tab (causal player impact via propensity score matching and double ML) served from the Neon gold schema.
 - **Legacy Dashboard:** the original Streamlit UI (`app.py`), also switched to read the gold tables.
 
+## Roadmap
+Planned upgrades (API, scouting agent, what-if archetypes, metrics explorer, lineup data) are described in the [platform upgrade PRD](docs/PRD.md), with the build order in the [development plan](docs/PLAN.md). None of them are built yet.
+
 ## Visualizations
 
 ### Scoring Distribution
@@ -79,7 +82,9 @@ python -m pipeline run --no-publish     # keep everything local
 python -m pipeline run --season 2024-25 # specific season(s)
 python -m pipeline gold                 # rebuild gold from existing silver (no API calls)
 python -m pipeline publish              # republish gold to Neon
+python -m pipeline pbp --season 2025-26 # play-by-play for finished games (about 1.5 h per season; resumable, --limit N for part)
 python -m pytest                        # offline tests (synthetic data, no network)
+uvx ruff@0.17.8 check .                 # lint (settings in ruff.toml; the legacy Streamlit files are excluded)
 ```
 Data lives in `lake/` (git-ignored). Set `NBA_LAKE_ROOT` to move it.
 
@@ -103,4 +108,4 @@ mlflow ui --backend-store-uri sqlite:///lake/mlflow.db
 - Use least-privilege roles from [`sql/neon_roles.sql`](sql/neon_roles.sql): `nba_pipeline` writes `gold` through `NEON_PIPELINE_DATABASE_URL`, and the app reads it with the read-only `nba_app` through `NEON_DATABASE_URL`.
 - Seasons are strictly validated, and lake paths can't escape the lake root. Table names come from a fixed allowlist, and inserts are parameterized.
 - Writes are atomic: bronze uses temp-file-then-rename, Iceberg commits a snapshot per write, and Neon loads into a staging table and swaps it in one transaction.
-- Dependencies are pinned. CI runs the tests with read-only permissions and no credentials.
+- Dependencies are pinned. CI runs the Python tests, ruff, and the web app's ESLint and type checks with read-only permissions and no credentials.
