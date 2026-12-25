@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.command in ("run", "gold"):
         build_gold(settings, catalog)
     if args.command == "publish" or (args.command == "run" and not args.no_publish):
-        publish(catalog)
+        publish(settings, catalog)
 
 
 if __name__ == "__main__":
