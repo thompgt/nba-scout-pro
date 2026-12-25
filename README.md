@@ -82,6 +82,7 @@ python -m pipeline run --no-publish     # keep everything local
 python -m pipeline run --season 2024-25 # specific season(s)
 python -m pipeline gold                 # rebuild gold from existing silver (no API calls)
 python -m pipeline publish              # republish gold to Neon
+python -m pipeline pbp --season 2025-26 # play-by-play for finished games (about 1.5 h per season; resumable, --limit N for part)
 python -m pytest                        # offline tests (synthetic data, no network)
 ```
 Data lives in `lake/` (git-ignored). Set `NBA_LAKE_ROOT` to move it.
