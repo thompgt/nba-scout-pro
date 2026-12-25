@@ -18,6 +18,9 @@ An end-to-end NBA Player Analytics & Comparison application.
 - **Web App (Next.js + Tailwind):** [`web/`](web/README.md) has a fast, cached comparison dashboard (team-filtered, searchable player picker, percentile radar, box score, SVG shot charts, archetype map, AI report) and a **True Impact** tab (causal player impact via propensity score matching and double ML) served from the Neon gold schema.
 - **Legacy Dashboard:** the original Streamlit UI (`app.py`), also switched to read the gold tables.
 
+## Roadmap
+Planned upgrades (API, scouting agent, what-if archetypes, metrics explorer, lineup data) are described in the [platform upgrade PRD](docs/PRD.md). None of them are built yet.
+
 ## Visualizations
 
 ### Scoring Distribution
