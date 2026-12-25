@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import logging
 import os
+from datetime import UTC, datetime
 
 import duckdb
 from pyiceberg.catalog import Catalog
 
 from . import tracking
 from .archetypes import build_archetypes
-from .catalog import write_table
+from .build import Manifest, TableVersion, new_build_id, save_manifest
+from .catalog import snapshot_id, snapshot_ids, write_table
 from .config import REPO_ROOT, Settings
 from .impact import build_impact
 from .schemas import CONTRACTS
@@ -61,9 +63,9 @@ def run_dbt(settings: Settings) -> None:
         raise RuntimeError("dbt build failed (a model or a data test failed); gold was not exported")
 
 
-def export_gold(settings: Settings, catalog: Catalog) -> dict[str, int]:
+def export_gold(settings: Settings, catalog: Catalog) -> dict[str, TableVersion]:
     con = duckdb.connect(str(settings.duckdb_path))
-    counts = {}
+    versions = {}
     try:
         log.info("archetypes: %d player-seasons clustered", build_archetypes(con))
         log.info("soft archetypes: %d player-seasons mixed", build_soft_archetypes(con))
@@ -71,19 +73,25 @@ def export_gold(settings: Settings, catalog: Catalog) -> dict[str, int]:
         for model in GOLD_TABLES:
             tbl = con.sql(f'select * from gold."{model}"').to_arrow_table()
             ident = f"gold.{model.removeprefix('gold_')}"
-            write_table(catalog, ident, tbl)  # full refresh = one atomic Iceberg snapshot
-            counts[ident] = tbl.num_rows
+            written = write_table(catalog, ident, tbl)  # full refresh = one atomic Iceberg snapshot
+            versions[ident] = TableVersion(snapshot_id(written), tbl.num_rows)
             log.info("gold iceberg %s: %d rows", ident, tbl.num_rows)
     finally:
         con.close()
-    return counts
+    return versions
 
 
-def build_gold(settings: Settings, catalog: Catalog) -> dict[str, int]:
+def build_gold(settings: Settings, catalog: Catalog) -> Manifest:
+    now = datetime.now(UTC)
+    build_id = new_build_id(now)
+    log.info("build %s: started", build_id)
     stage_silver(settings, catalog)
     run_dbt(settings)
-    tags = tracking.snapshot_tags(catalog, [c.identifier for c in CONTRACTS.values()]) if tracking.enabled() else {}
-    with tracking.pipeline_run(settings, tags):
-        counts = export_gold(settings, catalog)
-        tracking.log_metrics({f"rows.{k}": v for k, v in counts.items()})
-    return counts
+    silver = snapshot_ids(catalog, [c.identifier for c in CONTRACTS.values()])
+    with tracking.pipeline_run(settings, {"build_id": build_id, **tracking.snapshot_tags(silver)}) as run_id:
+        versions = export_gold(settings, catalog)
+        tracking.log_metrics({f"rows.{k}": v.rows for k, v in versions.items()})
+    manifest = Manifest(build_id=build_id, created_at=now.isoformat(), gold=versions, silver=silver,
+                        mlflow_run_id=run_id)
+    save_manifest(settings, manifest)  # last: only a complete build can be published
+    return manifest

@@ -53,26 +53,22 @@ def configure(settings: Settings) -> None:
     mlflow.set_experiment(EXPERIMENT)
 
 
-def snapshot_tags(catalog, identifiers: list[str]) -> dict[str, str]:
+def snapshot_tags(snapshots: dict[str, int | None]) -> dict[str, str]:
     """Iceberg snapshot id per input table: the data version this run was trained on."""
-    tags = {}
-    for ident in identifiers:
-        if catalog.table_exists(ident):
-            snap = catalog.load_table(ident).current_snapshot()
-            tags[f"snapshot.{ident}"] = str(snap.snapshot_id) if snap else "empty"
-    return tags
+    return {f"snapshot.{ident}": "empty" if sid is None else str(sid) for ident, sid in snapshots.items()}
 
 
 @contextmanager
-def pipeline_run(settings: Settings, tags: dict[str, str] | None = None) -> Iterator[None]:
+def pipeline_run(settings: Settings, tags: dict[str, str] | None = None) -> Iterator[str | None]:
+    """Yields the MLflow run id, or None when tracking is off."""
     if not enabled():
-        yield
+        yield None
         return
     configure(settings)
     mlflow = _mlflow()
     with mlflow.start_run(run_name="gold", tags=tags or {}) as run:
         log.info("mlflow: tracking run %s in %s", run.info.run_id, mlflow.get_tracking_uri())
-        yield
+        yield run.info.run_id
 
 
 def child_run(name: str, tags: dict[str, str] | None = None):

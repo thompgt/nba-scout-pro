@@ -74,6 +74,9 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
 - `player_archetype_mix`: soft archetypes. A small PyTorch autoencoder per season gives each qualified player a weight on every archetype (summing to 1), e.g. 78% Offensive Engine, 19% Floor General. Archetype profiles start at the K-Means centers and keep their names. The blend explains about 75% of the feature variance against about 59% for the hard label.
 - `player_true_impact`: each player's effect on team margin per 48 minutes with every teammate and opponent held constant. The main estimate is a network adjusted plus-minus: all players in a season are solved jointly from team-game margins and each player's own plus-minus, with shared floor time estimated from minutes. It uses a ridge penalty toward a box-score prior and is split into offense and defense. Two per-player cross-checks are included: double ML that controls for each main teammate's availability individually, and propensity weighting on the same teammate-by-teammate availability. Both use pre-game expected minutes, which keeps garbage time out, and run only for rotation players.
 
+### Builds
+Each gold build gets one build ID and a manifest, `lake/builds/<build_id>.json`: the Iceberg snapshot and row count of every gold table, the silver snapshots they came from, and the MLflow run ID. The manifest is written last, so a build that fails midway leaves none. `publish` sends the latest complete build to Neon, reading exactly the snapshots it lists, and refuses a build marked as held (`held_reason`). A lake built before manifests existed needs one `python -m pipeline gold` before it can publish.
+
 ### Run it
 ```bash
 python -m venv .venv && .venv/Scripts/pip install -r requirements-pipeline.txt   # Windows path; use .venv/bin on macOS/Linux
@@ -81,7 +84,7 @@ python -m pipeline run                  # ingest -> silver -> gold -> publish to
 python -m pipeline run --no-publish     # keep everything local
 python -m pipeline run --season 2024-25 # specific season(s)
 python -m pipeline gold                 # rebuild gold from existing silver (no API calls)
-python -m pipeline publish              # republish gold to Neon
+python -m pipeline publish              # republish the latest complete gold build to Neon
 python -m pipeline pbp --season 2025-26 # play-by-play for finished games (about 1.5 h per season; resumable, --limit N for part)
 python -m pytest                        # offline tests (synthetic data, no network)
 uvx ruff@0.17.8 check .                 # lint (settings in ruff.toml; the legacy Streamlit files are excluded)
@@ -90,7 +93,7 @@ Data lives in `lake/` (git-ignored). Set `NBA_LAKE_ROOT` to move it.
 
 ### Experiment tracking (MLflow)
 
-Every gold build is recorded in [MLflow](https://mlflow.org) (open source, runs locally, no account). The run is tagged with the Iceberg snapshot id of each silver table it read, and it has a nested run per model and season:
+Every gold build is recorded in [MLflow](https://mlflow.org) (open source, runs locally, no account). The run is tagged with the build ID and the Iceberg snapshot id of each silver table it read, and it has a nested run per model and season:
 
 - **Archetypes:** settings, silhouette score, inertia, PCA explained variance, cluster sizes, a silhouette sweep over 4-12 clusters (`sweep_silhouette`, step = k), the output table, and the fitted scaler + K-Means saved as a new version of the registered model `nba-archetypes`.
 - **Soft archetypes:** settings, variance explained by the blend vs the hard label (`r2_soft`, `r2_hard`), how often the top archetype matches the hard label, average top weight, and how far the archetype profiles moved from the K-Means centers.
