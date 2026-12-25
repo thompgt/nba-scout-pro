@@ -84,6 +84,7 @@ python -m pipeline gold                 # rebuild gold from existing silver (no 
 python -m pipeline publish              # republish gold to Neon
 python -m pipeline pbp --season 2025-26 # play-by-play for finished games (about 1.5 h per season; resumable, --limit N for part)
 python -m pytest                        # offline tests (synthetic data, no network)
+uvx ruff@0.17.8 check .                 # lint (settings in ruff.toml; the legacy Streamlit files are excluded)
 ```
 Data lives in `lake/` (git-ignored). Set `NBA_LAKE_ROOT` to move it.
 
@@ -107,4 +108,4 @@ mlflow ui --backend-store-uri sqlite:///lake/mlflow.db
 - Use least-privilege roles from [`sql/neon_roles.sql`](sql/neon_roles.sql): `nba_pipeline` writes `gold` through `NEON_PIPELINE_DATABASE_URL`, and the app reads it with the read-only `nba_app` through `NEON_DATABASE_URL`.
 - Seasons are strictly validated, and lake paths can't escape the lake root. Table names come from a fixed allowlist, and inserts are parameterized.
 - Writes are atomic: bronze uses temp-file-then-rename, Iceberg commits a snapshot per write, and Neon loads into a staging table and swaps it in one transaction.
-- Dependencies are pinned. CI runs the tests with read-only permissions and no credentials.
+- Dependencies are pinned. CI runs the Python tests, ruff, and the web app's ESLint and type checks with read-only permissions and no credentials.
