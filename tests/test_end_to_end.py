@@ -3,6 +3,7 @@
 import pandas as pd
 
 from pipeline.bronze import write_bronze
+from pipeline.build import publishable_manifest
 from pipeline.catalog import get_catalog
 from pipeline.gold import GOLD_TABLES, build_gold
 from pipeline.silver import build_silver
@@ -27,7 +28,9 @@ def test_bronze_to_gold_iceberg(settings, raw_frames):
     build_silver(settings, catalog, "2023-24")
     assert catalog.load_table("silver.player_season_base").scan().to_arrow().num_rows == 30
 
-    gold = build_gold(settings, catalog)
+    manifest = build_gold(settings, catalog)
+    assert publishable_manifest(settings) == manifest
+    gold = manifest.rows
     assert set(gold) == {f"gold.{m.removeprefix('gold_')}" for m in GOLD_TABLES}
     assert gold["gold.player_game_form"] == 30 * 12  # the extra preseason, All-Star and unprofiled rows are left out
 
@@ -59,11 +62,12 @@ def test_gold_run_is_tracked_in_mlflow(settings, raw_frames, monkeypatch):
         write_bronze(settings, endpoint, "2023-24", df)
     catalog = get_catalog(settings)
     build_silver(settings, catalog, "2023-24")
-    build_gold(settings, catalog)
+    manifest = build_gold(settings, catalog)
 
     assert (settings.lake_root / "mlflow.db").exists()  # local store inside the lake, nothing global
     runs = mlflow.search_runs(experiment_names=["nba-scout-gold"], output_format="list")
     parent = next(r for r in runs if r.info.run_name == "gold")
+    assert (parent.info.run_id, parent.data.tags["build_id"]) == (manifest.mlflow_run_id, manifest.build_id)
     assert parent.data.tags["snapshot.silver.player_season_base"].isdigit()
     arch = next(r for r in runs if r.data.tags.get("model") == "archetypes")
     assert arch.data.tags["season"] == "2023-24"
@@ -80,5 +84,5 @@ def test_tracking_can_be_disabled(settings, raw_frames, monkeypatch):
         write_bronze(settings, endpoint, "2023-24", df)
     catalog = get_catalog(settings)
     build_silver(settings, catalog, "2023-24")
-    build_gold(settings, catalog)
+    assert build_gold(settings, catalog).mlflow_run_id is None
     assert not (settings.lake_root / "mlflow.db").exists()

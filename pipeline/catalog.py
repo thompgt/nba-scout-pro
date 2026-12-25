@@ -47,6 +47,16 @@ def _load_or_create(catalog: Catalog, identifier: str, schema: pa.Schema, partit
     return table
 
 
+def snapshot_id(table: Table) -> int | None:
+    snap = table.current_snapshot()
+    return snap.snapshot_id if snap else None
+
+
+def snapshot_ids(catalog: Catalog, identifiers: list[str]) -> dict[str, int | None]:
+    """Current Iceberg snapshot id of each table that exists: the exact data version."""
+    return {i: snapshot_id(catalog.load_table(i)) for i in identifiers if catalog.table_exists(i)}
+
+
 def write_table(
     catalog: Catalog,
     identifier: str,

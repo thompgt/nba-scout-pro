@@ -42,6 +42,10 @@ class Settings:
         return self.lake_root / "warehouse"
 
     @property
+    def builds_root(self) -> Path:
+        return self.lake_root / "builds"
+
+    @property
     def catalog_db(self) -> Path:
         return self.lake_root / "catalog.db"
 
