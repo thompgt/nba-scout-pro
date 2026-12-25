@@ -1,5 +1,7 @@
 """Offline end-to-end run: synthetic bronze -> silver Iceberg -> dbt gold -> gold Iceberg. No network, no Neon."""
 
+import pandas as pd
+
 from pipeline.bronze import write_bronze
 from pipeline.catalog import get_catalog
 from pipeline.gold import GOLD_TABLES, build_gold
@@ -7,6 +9,13 @@ from pipeline.silver import build_silver
 
 
 def test_bronze_to_gold_iceberg(settings, raw_frames):
+    logs = raw_frames["player_game_logs"]
+    first_game = logs[logs.GAME_ID == "0022300000"]
+    raw_frames["player_game_logs"] = pd.concat([
+        first_game.assign(GAME_ID="0012300001", GAME_DATE="2023-10-10T00:00:00"),  # preseason
+        first_game.assign(GAME_ID="0032300001", GAME_DATE="2023-11-05T00:00:00"),  # All-Star
+        first_game.head(1).assign(GAME_ID="0042300101", PLAYER_ID=999),  # playoff-only player, no season profile
+        logs])
     for endpoint, df in raw_frames.items():
         write_bronze(settings, endpoint, "2023-24", df)
     catalog = get_catalog(settings)
@@ -20,10 +29,11 @@ def test_bronze_to_gold_iceberg(settings, raw_frames):
 
     gold = build_gold(settings, catalog)
     assert set(gold) == {f"gold.{m.removeprefix('gold_')}" for m in GOLD_TABLES}
-    assert gold["gold.player_game_form"] == 30 * 12
+    assert gold["gold.player_game_form"] == 30 * 12  # the extra preseason, All-Star and unprofiled rows are left out
 
     form = catalog.load_table("gold.player_game_form").scan().to_pandas()
     first = form[form.prior_games == 0]
+    assert set(first.game_id) == {"0022300000"}  # season openers do not carry preseason form
     assert first.pts_l10.isna().all()  # no leakage from the current game
     bins = catalog.load_table("gold.player_shot_bins").scan().to_pandas()
     assert bins.fga.sum() == 600 - (raw_frames["shots"].LOC_Y > 420).sum()

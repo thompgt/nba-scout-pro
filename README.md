@@ -68,7 +68,7 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
 ### Gold tables
 - `player_season_profile`: per-game and pace-adjusted per-100-possession rates, advanced metrics, and an `is_qualified` small-sample flag (≥10 GP, ≥10 MPG).
 - `player_season_percentiles`: within-season percentiles (0–100) among qualified players.
-- `player_game_form`: rolling 10-game form features that use **only prior games**, so they are safe as ML features.
+- `player_game_form`: rolling 10-game form features that use **only prior games**, so they are safe as ML features. Regular season, play-in and playoff games only.
 - `player_shot_bins` / `player_shot_zones`: a 2 ft half-court shot grid and zone splits from every field-goal attempt (one `nba_api` call per team per season).
 - `player_archetypes`: K-Means archetypes and 2D PCA coordinates per season, built in Python after dbt. Each cluster gets its own name (clusters are matched one-to-one to archetype profiles; one with no good match gets a plain label such as "Rotation Big").
 - `player_archetype_mix`: soft archetypes. A small PyTorch autoencoder per season gives each qualified player a weight on every archetype (summing to 1), e.g. 78% Offensive Engine, 19% Floor General. Archetype profiles start at the K-Means centers and keep their names. The blend explains about 75% of the feature variance against about 59% for the hard label.
