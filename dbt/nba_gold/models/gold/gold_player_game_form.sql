@@ -1,12 +1,18 @@
 -- Point-in-time player form: for each game, rolling stats over the previous 10 games ONLY
 -- (the current game is excluded), so these are leakage-safe features for game-level models.
+-- Regular season (002), playoffs (004) and play-in (005) only, like True Impact: preseason, All-Star and
+-- NBA Cup final games do not count as form. Players with no season profile (nothing to attach form to, e.g. a
+-- playoff-only debut) are left out, so every row links to a player-season.
 with games as (
     select *, sum(pts) over w10 as pts_l10, sum(fga) over w10 as fga_l10, sum(fta) over w10 as fta_l10
     from {{ source('silver', 'player_game_logs') }}
+    where left(game_id, 3) in ('002', '004', '005')
+      and (player_id, season) in (select (player_id, season) from {{ ref('gold_player_season_profile') }})
     window w10 as (partition by player_id, season order by game_date, game_id rows between 10 preceding and 1 preceding)
 )
 select
     player_id || '-' || game_id                                       as player_game_key,
+    player_id || '-' || season                                        as player_season_key,
     player_id,
     game_id,
     season,

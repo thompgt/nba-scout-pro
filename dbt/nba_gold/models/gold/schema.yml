@@ -25,6 +25,11 @@ models:
     columns:
       - name: player_game_key
         tests: [unique, not_null]
+      - name: player_season_key
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('gold_player_season_profile'), field: player_season_key}
       - name: game_date
         tests: [not_null]
   - name: gold_player_shot_bins
