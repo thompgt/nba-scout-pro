@@ -19,7 +19,7 @@ An end-to-end NBA Player Analytics & Comparison application.
 - **Legacy Dashboard:** the original Streamlit UI (`app.py`), also switched to read the gold tables.
 
 ## Roadmap
-Planned upgrades (API, scouting agent, what-if archetypes, metrics explorer, lineup data) are described in the [platform upgrade PRD](docs/PRD.md). None of them are built yet.
+Planned upgrades (API, scouting agent, what-if archetypes, metrics explorer, lineup data) are described in the [platform upgrade PRD](docs/PRD.md), with the build order in the [development plan](docs/PLAN.md). None of them are built yet.
 
 ## Visualizations
 
