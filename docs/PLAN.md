@@ -41,7 +41,7 @@ Each numbered item is one pull request. Requirement IDs (DB-1, P1, ...) refer to
 - **Phase 3:** write the evaluation questions first so they aren't shaped by the agent. With only 30 questions the
   85% and 90% targets are rough, so aim for 60 or more.
 - **Phase 4:** MLflow stores model files under local Windows paths, which containers can't read. Fix that before BentoML.
-- **Phase 6:** build the DuckDB version before Spark, so there is a trusted answer to compare against. SeaweedFS goes
+- **Phase 6:** the held-out comparison already exists (`python -m pipeline evaluate`); add the lineup model to it. Build the DuckDB version before Spark, so there is a trusted answer to compare against. SeaweedFS goes
   last because nothing else needs it.
 
 ## Order
