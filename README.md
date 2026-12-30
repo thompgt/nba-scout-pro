@@ -77,6 +77,18 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
 ### Builds
 Each gold build gets one build ID and a manifest, `lake/builds/<build_id>.json`: the Iceberg snapshot and row count of every gold table, the silver snapshots they came from, and the MLflow run ID. The manifest is written last, so a build that fails midway leaves none. `publish` sends the latest complete build to Neon, reading exactly the snapshots it lists, and refuses a build marked as held (`held_reason`). A lake built before manifests existed needs one `python -m pipeline gold` before it can publish.
 
+### Database schema
+The Postgres schema is managed with [Alembic](https://alembic.sqlalchemy.org) migrations in `migrations/`. They add `player` and `team` tables, link every gold row to a player-season with foreign keys, check values such as percentiles (0-100), index the lookups the app makes, and create an `app` schema for data the application writes. Existing gold tables are converted in place.
+
+```bash
+export NBA_MIGRATION_DATABASE_URL=...   # the owner role; there is no fallback to the other URLs
+alembic upgrade head
+```
+
+> **Do not migrate Neon yet.** `publish` still drops and recreates tables, which the foreign keys refuse, so it fails on a migrated database (nothing is lost). The next change in the [development plan](docs/PLAN.md) makes publish use this schema.
+
+The migration tests need a local Postgres and are skipped without one; `tests/test_migrations.py` shows how to start it.
+
 ### Run it
 ```bash
 python -m venv .venv && .venv/Scripts/pip install -r requirements-pipeline.txt   # Windows path; use .venv/bin on macOS/Linux
@@ -107,8 +119,8 @@ mlflow ui --backend-store-uri sqlite:///lake/mlflow.db
 
 ### Security
 - Secrets come only from environment variables (`.env` is git-ignored). Connection strings are never logged.
-- TLS is enforced for Neon (`sslmode=require` is added if missing).
-- Use least-privilege roles from [`sql/neon_roles.sql`](sql/neon_roles.sql): `nba_pipeline` writes `gold` through `NEON_PIPELINE_DATABASE_URL`, and the app reads it with the read-only `nba_app` through `NEON_DATABASE_URL`.
+- TLS is enforced for Postgres (`sslmode=require` is added if missing). Only a database on this machine can opt out, with `sslmode=disable`.
+- Use least-privilege roles from [`sql/neon_roles.sql`](sql/neon_roles.sql): `nba_pipeline` writes rows in `gold` through `NEON_PIPELINE_DATABASE_URL`, and the app reads it with the read-only `nba_app` through `NEON_DATABASE_URL`. `nba_api` (for the planned API) reads `gold` and writes only to `app`. Only the owner can change tables.
 - Seasons are strictly validated, and lake paths can't escape the lake root. Table names come from a fixed allowlist, and inserts are parameterized.
 - Writes are atomic: bronze uses temp-file-then-rename, Iceberg commits a snapshot per write, and Neon loads into a staging table and swaps it in one transaction.
 - Dependencies are pinned. CI runs the Python tests, ruff, and the web app's ESLint and type checks with read-only permissions and no credentials.

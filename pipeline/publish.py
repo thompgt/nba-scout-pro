@@ -11,34 +11,23 @@ Security:
 from __future__ import annotations
 
 import logging
-import os
 
 import pandas as pd
 from pyiceberg.catalog import Catalog
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import URL, make_url
+from sqlalchemy.engine import URL
 
 from .build import Manifest, publishable_manifest
 from .config import Settings
+from .db import postgres_url
 from .gold import GOLD_TABLES
 
 log = logging.getLogger(__name__)
 NEON_SCHEMA = "gold"
-SAFE_SSL = {"require", "verify-ca", "verify-full"}
 
 
 def neon_url() -> URL:
-    raw = os.getenv("NEON_PIPELINE_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
-    if not raw:
-        raise RuntimeError("Set NEON_PIPELINE_DATABASE_URL (or NEON_DATABASE_URL) to publish gold")
-    url = make_url(raw)
-    if url.get_backend_name() != "postgresql":
-        raise RuntimeError("Neon URL must be a postgresql:// URL")
-    if url.query.get("sslmode") not in SAFE_SSL:
-        url = url.update_query_dict({"sslmode": "require"})
-    if url.drivername == "postgresql":  # SQLAlchemy 2.1 defaults to psycopg 3; we ship psycopg2
-        url = url.set(drivername="postgresql+psycopg2")
-    return url
+    return postgres_url("NEON_PIPELINE_DATABASE_URL", "NEON_DATABASE_URL")
 
 
 def read_table(catalog: Catalog, manifest: Manifest, identifier: str) -> pd.DataFrame:
