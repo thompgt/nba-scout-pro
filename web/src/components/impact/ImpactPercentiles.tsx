@@ -4,10 +4,9 @@ import type { ImpactRow } from "@/lib/types";
 const METRICS: { key: PctlMetric; label: string; note: string }[] = [
   { key: "plus_minus_pg", label: "Raw plus-minus", note: "no context" },
   { key: "naive_on_off", label: "Naive on/off", note: "no adjustment" },
-  { key: "apm_off", label: "Offense", note: "network model" },
-  { key: "apm_def", label: "Defense", note: "network model" },
-  { key: "dml_theta", label: "Double ML", note: "cross-check" },
-  { key: "true_impact", label: "True impact", note: "network, teammates + opponents held constant" },
+  { key: "apm_off", label: "Offense", note: "rough split" },
+  { key: "apm_def", label: "Defense", note: "rough split" },
+  { key: "true_impact", label: "Estimated impact", note: "adjusted for teammates + opponents" },
 ];
 
 export type Series = { row: ImpactRow; color: string };

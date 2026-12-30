@@ -79,7 +79,7 @@ export default async function Dashboard({ searchParams }: { searchParams: PagePr
         <ArchetypeMix a={mixA} b={mixB} nameA={a.player_name} nameB={b.player_name} hardA={a.archetype} hardB={b.archetype} />
       </Card>
 
-      <Card title="True Impact" subtitle="Value per 48 minutes with every teammate and opponent held constant (network model, with a double ML cross-check), as season percentiles">
+      <Card title="Estimated Impact" subtitle="Points of team margin per 48 minutes, adjusted for teammates and opponents, as season percentiles">
         <ImpactHeadToHead a={impactA} b={impactB} season={season} />
       </Card>
 

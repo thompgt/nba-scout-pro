@@ -26,8 +26,6 @@ function Stat({ label, value, hint, tone = "text-slate-100" }: { label: string; 
 
 function Detail({ r }: { r: ImpactRow }) {
   const shift = r.pctl?.true_impact != null && r.pctl?.plus_minus_pg != null ? r.pctl.true_impact - r.pctl.plus_minus_pg : null;
-  const checks = [r.dml_theta].filter((v): v is number => v != null);
-  const agree = r.true_impact != null && checks.length > 0 && checks.every((v) => Math.sign(v) === Math.sign(r.true_impact!));
   const ti = r.true_impact, se = r.true_impact_se;
   return (
     <div className="space-y-4">
@@ -44,38 +42,24 @@ function Detail({ r }: { r: ImpactRow }) {
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Stat label="Raw plus-minus / game" value={signed(r.plus_minus_pg)} hint={`${ordinal(r.pctl?.plus_minus_pg)} pctl · no context`} tone="text-slate-300" />
-        <Stat label="Offense / 48" value={signed(r.apm_off)} hint={`${ordinal(r.pctl?.apm_off)} pctl`} tone="text-emerald-300" />
-        <Stat label="Defense / 48" value={signed(r.apm_def)} hint={`${ordinal(r.pctl?.apm_def)} pctl`} tone="text-cyan-300" />
-        <Stat label="Double ML / 48" value={signed(r.dml_theta)} hint={r.dml_se != null ? `90% [${signed(r.dml_lo)}, ${signed(r.dml_hi)}]` : "not enough missed games"} tone="text-violet-300" />
-        <Stat label="True impact / 48" value={signed(ti)}
-              hint={ti != null && se != null ? `${ordinal(r.pctl?.true_impact)} pctl · 90% [${signed(ti - 1.645 * se)}, ${signed(ti + 1.645 * se)}]` : undefined} />
+        <Stat label="Offense / 48" value={signed(r.apm_off)} hint={`${ordinal(r.pctl?.apm_off)} pctl · rough split`} tone="text-emerald-300" />
+        <Stat label="Defense / 48" value={signed(r.apm_def)} hint={`${ordinal(r.pctl?.apm_def)} pctl · rough split`} tone="text-cyan-300" />
+        <Stat label="Estimated impact / 48" value={signed(ti)}
+              hint={ti != null && se != null ? `${ordinal(r.pctl?.true_impact)} pctl · range [${signed(ti - 1.645 * se)}, ${signed(ti + 1.645 * se)}]` : undefined} />
       </div>
       <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
         <p className="mb-3 text-sm text-slate-300">
           Season percentile among qualified players.
           {shift != null && (
-            <> Holding teammates and opponents constant moves him{" "}
+            <> Adjusting for teammates and opponents moves this player{" "}
               <span className={shift >= 0 ? "text-emerald-300" : "text-rose-300"}>{shift >= 0 ? "up" : "down"} {Math.abs(shift)} percentile points</span>{" "}
               from raw plus-minus.</>
           )}
         </p>
         <ImpactPercentiles series={[{ row: r, color: "#38bdf8" }]} />
       </div>
-      {r.identifiable ? (
-        <ul className="space-y-1 text-sm text-slate-400">
-          <li>
-            The double ML cross-check {agree ? <span className="text-emerald-300">agrees in sign with the network model</span> : <span className="text-rose-300">disagrees with the network model</span>}
-            {agree ? "." : ": the per-player estimates are noisy (about 80 games), so weigh the network value more."}
-          </li>
-        </ul>
-      ) : (
-        <p className="text-sm text-slate-400">
-          The double ML cross-check needs a rotation player (≥15 expected minutes) with at least 5 missed and 10 played games. The network
-          value does not need any absences, so it covers every player.
-        </p>
-      )}
     </div>
   );
 }
@@ -88,27 +72,28 @@ function Methodology() {
         <p>
           Players are nodes. Every team-game links each player to his teammates and to the opponents across the court,
           weighted by the minutes they shared. Plus-minus reads one node on its own and credits a player with his neighbours. Here
-          every node is estimated jointly, so each player&apos;s value is measured <em>with all teammates and opponents held constant</em>.
+          every node is estimated jointly, so each player&apos;s value is <em>adjusted for his teammates and opponents</em>.
         </p>
       </div>
       <div>
-        <h3 className="mb-1 font-semibold text-slate-100">Network adjusted plus-minus (true impact)</h3>
+        <h3 className="mb-1 font-semibold text-slate-100">Network adjusted plus-minus (estimated impact)</h3>
         <p>
           Two kinds of equation per team-game: the final margin as the minutes-weighted sum of both rosters&apos; values, and each
           player&apos;s own plus-minus as his value plus the teammates and opponents he was likely on the floor with (shared time
           estimated from minutes). That is about 27,000 equations for about 580 players. Ridge regression with a box-score prior and
-          cross-validated strength keeps low-minute players sensible. Offense and defense come from the same network on points scored and allowed.
+          cross-validated strength keeps low-minute players sensible. The offense and defense split is rougher: it leans on box-score stats.
         </p>
       </div>
       <div>
-        <h3 className="mb-1 font-semibold text-slate-100">Causal cross-check</h3>
+        <h3 className="mb-1 font-semibold text-slate-100">How to read it</h3>
         <p>
-          <b className="text-violet-300">Double ML</b>: margin against his expected floor share, with each main teammate&apos;s availability,
-          opponent talent and schedule as controls (cross-fitted ridge nuisances).
+          This is a rating, not proof of cause: it describes how margins moved with a player after adjusting for who else played. It can&apos;t
+          see injuries, matchups or coaching decisions, and it won&apos;t tell you exactly how a player would fit on another team.
         </p>
         <p className="mt-2 text-slate-400">
-          It uses <b>pre-game expected minutes</b> (previous 10 games), so blowouts cannot decide who &quot;played&quot;, and only covers rotation
-          players. Limits: no play-by-play, so shared floor time is estimated, not observed, and 80 games make the cross-check noisy.
+          There is no play-by-play yet, so shared floor time is estimated from minutes, and teammates who usually play together are hard to
+          separate. In simulated seasons the ranges shown held the true value about 8 times in 10, so the real uncertainty is somewhat wider,
+          most of all for the best and worst players. Ratings also move a lot from one season to the next, so treat small gaps between players as ties.
         </p>
       </div>
     </div>
@@ -149,18 +134,18 @@ export default async function ImpactDashboard({ searchParams }: { searchParams: 
     <div className="space-y-6">
       <ImpactControls seasons={seasons} teams={teams} players={players} season={season} team={team} p={focusId} />
 
-      <Card title="Focus player" subtitle="Value per 48 minutes on court with every teammate and opponent held constant">
+      <Card title="Focus player" subtitle="Estimated points of team margin per 48 minutes on court, adjusted for teammates and opponents">
         <Detail r={focus} />
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <Card
-          title={team ? `${team}: causal impact` : `Top ${FOREST_ROWS} by true impact`}
-          subtitle="Ranked by the network estimate. The double ML cross-check sits below each player: agreement is the strongest evidence."
+          title={team ? `${team}: estimated impact` : `Top ${FOREST_ROWS} by estimated impact`}
+          subtitle="Players whose bars overlap heavily can't be reliably ranked against each other."
         >
           <ForestPlot rows={forest} focus={focusId} />
         </Card>
-        <Card title="Context matters" subtitle="Raw plus-minus vs true impact, colored by supporting-cast strength">
+        <Card title="Context matters" subtitle="Raw plus-minus vs estimated impact, colored by supporting-cast strength">
           <ContextScatter rows={rows} focus={focusId} />
         </Card>
       </div>

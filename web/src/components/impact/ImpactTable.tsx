@@ -3,15 +3,14 @@
 import { useMemo, useState } from "react";
 import type { ImpactRow } from "@/lib/types";
 
-type Key = "player_name" | "exp_min" | "plus_minus_pg" | "apm_off" | "apm_def" | "dml_theta" | "true_impact" | "cast_pctl";
+type Key = "player_name" | "exp_min" | "plus_minus_pg" | "apm_off" | "apm_def" | "true_impact" | "cast_pctl";
 const COLUMNS: { key: Key; label: string; title: string }[] = [
   { key: "player_name", label: "Player", title: "" },
   { key: "exp_min", label: "Exp. min", title: "Pre-game expected minutes (previous 10 games)" },
   { key: "plus_minus_pg", label: "Raw +/-", title: "On-court plus-minus per game: ignores teammates and opponents" },
-  { key: "apm_off", label: "Off", title: "Offensive value per 48 (network model)" },
-  { key: "apm_def", label: "Def", title: "Defensive value per 48 (network model, positive = good)" },
-  { key: "dml_theta", label: "DML", title: "Double ML cross-check per 48 (rotation players with missed games)" },
-  { key: "true_impact", label: "True impact", title: "Network adjusted plus-minus per 48: every teammate and opponent held constant" },
+  { key: "apm_off", label: "Off", title: "Offensive value per 48 (rough split)" },
+  { key: "apm_def", label: "Def", title: "Defensive value per 48 (rough split, positive = good)" },
+  { key: "true_impact", label: "Est. impact", title: "Network adjusted plus-minus per 48, adjusted for teammates and opponents" },
   { key: "cast_pctl", label: "Cast pctl", title: "Supporting-cast strength (network value of teammates), percentile" },
 ];
 
@@ -56,7 +55,6 @@ export default function ImpactTable({ rows, focus }: { rows: ImpactRow[]; focus:
               <td className="px-3 py-1.5 text-right tabular-nums text-slate-400">{signed(r.plus_minus_pg)}</td>
               <td className="px-3 py-1.5 text-right tabular-nums text-emerald-300">{signed(r.apm_off)}</td>
               <td className="px-3 py-1.5 text-right tabular-nums text-cyan-300">{signed(r.apm_def)}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums text-violet-300">{signed(r.dml_theta)}</td>
               <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-slate-100">{signed(r.true_impact)}</td>
               <td className="px-3 py-1.5 text-right tabular-nums text-slate-400">{r.cast_pctl?.toFixed(0) ?? "–"}</td>
             </tr>

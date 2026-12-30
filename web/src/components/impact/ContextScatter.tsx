@@ -13,13 +13,13 @@ function PointTooltip({ active, payload }: TooltipProps) {
     <div className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
       <p className="font-medium text-slate-100">{p.player_name} <span className="text-slate-500">{p.team_abbreviation}</span></p>
       <p className="text-slate-400">Raw +/- per game: {p.x.toFixed(1)}</p>
-      <p className="text-slate-400">True impact (per 48): {p.y.toFixed(1)}</p>
+      <p className="text-slate-400">Estimated impact (per 48): {p.y.toFixed(1)}</p>
       <p className="text-slate-400">Supporting cast: {p.cast_pctl?.toFixed(0)}th pctl</p>
     </div>
   );
 }
 
-/** Raw plus-minus (what the box score credits) against the context-adjusted causal estimate. Points are
+/** Raw plus-minus (what the box score credits) against the context-adjusted estimate. Points are
  *  colored by supporting-cast strength: weak casts (warm) tend to sit above the diagonal. */
 export default function ContextScatter({ rows, focus }: { rows: ImpactRow[]; focus: number }) {
   const points: Point[] = rows
@@ -37,7 +37,7 @@ export default function ContextScatter({ rows, focus }: { rows: ImpactRow[]; foc
             <CartesianGrid stroke="#1e293b" />
             <XAxis type="number" dataKey="x" name="Raw +/-" tick={{ fill: "#64748b", fontSize: 11 }}
                    label={{ value: "Raw plus-minus per game", position: "insideBottom", offset: -12, fill: "#64748b", fontSize: 11 }} />
-            <YAxis type="number" dataKey="y" name="True impact" tick={{ fill: "#64748b", fontSize: 11 }} width={36} />
+            <YAxis type="number" dataKey="y" name="Estimated impact" tick={{ fill: "#64748b", fontSize: 11 }} width={36} />
             <ZAxis range={[30, 30]} />
             <ReferenceLine y={0} stroke="#475569" />
             <ReferenceLine x={0} stroke="#475569" />

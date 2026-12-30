@@ -17,7 +17,7 @@ const METRICS: Record<ModelKind, MetricDef[]> = {
     { key: "network_lambda", label: "Ridge strength (λ)", help: "Chosen by cross-validation; a jump means the data now supports more or less shrinkage.", digits: 0 },
     { key: "identifiable_share", label: "Identifiable players", help: "Share of qualified players with enough games played and missed for the cross-checks." },
     { key: "true_impact_se_median", label: "Median standard error", help: "Typical uncertainty of a player's impact per 48 (lower is more precise)." },
-    { key: "corr_apm_dml", label: "Agreement with double ML", help: "Correlation between the network estimate and the double ML cross-check." },
+    { key: "corr_apm_dml", label: "Agreement with double ML", help: "Correlation between the network estimate and the noisy per-player double ML cross-check. A diagnostic only, not evidence that either is right." },
   ],
 };
 
@@ -85,7 +85,7 @@ function RunsTable({ runs, changes }: { runs: ModelRun[]; changes: Map<string, s
             return (
               <tr key={r.runId} className="border-b border-slate-800/60">
                 <td className="py-2 pr-3 tabular-nums">{fmtTime(r.start)}</td>
-                <td className="py-2 pr-3">{r.model === "archetypes" ? "Archetypes" : "True impact"}</td>
+                <td className="py-2 pr-3">{r.model === "archetypes" ? "Archetypes" : "Estimated impact"}</td>
                 <td className="py-2 pr-3">{r.season}</td>
                 <td className="py-2 pr-3 tabular-nums">{key}</td>
                 <td className="py-2 pr-3">
@@ -147,7 +147,7 @@ export default async function ModelsDashboard() {
       )}
 
       {(["archetypes", "true_impact"] as const).map((kind) => (
-        <Card key={kind} title={kind === "archetypes" ? "Archetypes (K-Means + PCA)" : "True impact (network APM + double ML)"}
+        <Card key={kind} title={kind === "archetypes" ? "Archetypes (K-Means + PCA)" : "Estimated impact (network APM)"}
               subtitle="Each point is one pipeline build; each line is one season.">
           <div className="grid gap-6 md:grid-cols-2">
             {METRICS[kind].map((m) => (
