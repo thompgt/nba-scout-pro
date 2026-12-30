@@ -75,6 +75,8 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
 - `player_true_impact`: each player's effect on team margin per 48 minutes with every teammate and opponent held constant. The main estimate is a network adjusted plus-minus: all players in a season are solved jointly from team-game margins and each player's own plus-minus, with shared floor time estimated from minutes. It uses a ridge penalty toward a box-score prior and is split into offense and defense. Two per-player cross-checks are included: double ML that controls for each main teammate's availability individually, and propensity weighting on the same teammate-by-teammate availability. Both use pre-game expected minutes, which keeps garbage time out, and run only for rotation players.
 
 ### Builds
+`pipeline evaluate` is the benchmark for the impact model. It fits each rating on earlier games, predicts later ones from pre-game expected minutes, and saves the result in `lake/evaluations/`. On 2025-26 (618 test games) the typical error is 14.8 points of margin for the current model, 15.2 for shrunken plus-minus, 15.5 for average team margin and 17.5 for home court alone. A new model should beat the current one here before replacing it: add it to `RATINGS` in `pipeline/evaluate.py`.
+
 Each gold build gets one build ID and a manifest, `lake/builds/<build_id>.json`: the Iceberg snapshot and row count of every gold table, the silver snapshots they came from, and the MLflow run ID. The manifest is written last, so a build that fails midway leaves none. `publish` sends the latest complete build to Neon, reading exactly the snapshots it lists, and refuses a build marked as held (`held_reason`). A lake built before manifests existed needs one `python -m pipeline gold` before it can publish.
 
 ### Database schema
@@ -96,6 +98,7 @@ python -m pipeline run                  # ingest -> silver -> gold -> publish to
 python -m pipeline run --no-publish     # keep everything local
 python -m pipeline run --season 2024-25 # specific season(s)
 python -m pipeline gold                 # rebuild gold from existing silver (no API calls)
+python -m pipeline evaluate --season 2025-26   # score the impact ratings on games they have not seen
 python -m pipeline publish              # republish the latest complete gold build to Neon
 python -m pipeline pbp --season 2025-26 # play-by-play for finished games (about 1.5 h per season; resumable, --limit N for part)
 python -m pytest                        # offline tests (synthetic data, no network)

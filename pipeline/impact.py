@@ -193,7 +193,8 @@ def _box_prior(beta: np.ndarray, feats: pd.DataFrame) -> np.ndarray:
     return model.predict(StandardScaler().fit(X).transform(X))
 
 
-def network_apm(logs: pd.DataFrame, tg: pd.DataFrame) -> pd.DataFrame:
+def network_apm(logs: pd.DataFrame, tg: pd.DataFrame, split: bool = True) -> pd.DataFrame:
+    """One row per player. `split=False` skips the offense/defense split (evaluate.py only needs the net value)."""
     players = sorted(logs.player_id.unique())
     idx = {p: i for i, p in enumerate(players)}
     X, y, w, groups = _design(logs, tg, idx)
@@ -210,7 +211,7 @@ def network_apm(logs: pd.DataFrame, tg: pd.DataFrame) -> pd.DataFrame:
     resid = y - X @ beta
     sigma2 = float((w * resid ** 2).sum() / w.sum())
     se = np.sqrt(np.clip(np.diag(np.linalg.inv(A)) * sigma2, 0, None))
-    off, deff = offense_defense(logs, tg, idx, beta[:-1], feats, lam)
+    off, deff = offense_defense(logs, tg, idx, beta[:-1], feats, lam) if split else (np.nan, np.nan)
     log.info("network APM: %d players, %d equations, lambda %.0f (first pass %.0f), home court %+.2f",
              len(players), len(y), lam, lam0, beta[-1])
     tracking.log_metrics({"network_lambda": lam, "network_lambda_first_pass": lam0, "home_court": beta[-1],
