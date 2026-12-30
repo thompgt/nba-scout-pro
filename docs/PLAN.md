@@ -21,7 +21,9 @@ Each numbered item is one pull request. Requirement IDs (DB-1, P1, ...) refer to
 3. **Build manifest:** record the build ID, snapshot IDs, MLflow run ID and row counts.
 4. **Schema:** Alembic, `player` and `team` tables, keys, checks, indexes, the `app` schema and database roles.
    This is the riskiest item because it changes the live Neon schema: rehearse it on a Neon branch or local Postgres first.
-5. **Publish (P1, P2):** one transaction and `publish_log`, tested by forcing the last table to fail.
+5. **Publish (P1, P2):** one transaction and `publish_log`, tested by forcing the last table to fail. Load with `COPY`
+   (today's multi-row inserts are very slow) and write only the columns the schema has. Migrate Neon after this lands,
+   because the current publish can't write to the migrated tables.
 6. **Web fixes (P3, P4):** show missing percentiles as missing, and clear the cache after a publish.
 7. **Docker `core`:** the `pg` driver, sample data, and pipeline and web images. The API joins in phase 2.
    Host ports must be configurable; 3000-3002, 3004, 5432 and 5433 are already used on the development machine.
