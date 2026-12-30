@@ -11,7 +11,7 @@ export default function ImpactHeadToHead({ a, b, season }: { a?: ImpactRow; b?: 
   const series = [a && { row: a, color: A }, b && { row: b, color: B }].filter((s): s is { row: ImpactRow; color: string } => !!s);
   const verdict = a?.true_impact != null && b?.true_impact != null && a.true_impact !== b.true_impact
     ? (a.true_impact > b.true_impact ? a : b) : null;
-  // a gap inside its own 90% interval is noise, so do not name a winner (treats the two errors as independent)
+  // a gap inside its own margin of error is noise, so do not name a winner (treats the two errors as independent)
   const close = verdict != null &&
     Math.abs(a!.true_impact! - b!.true_impact!) < 1.645 * Math.hypot(a!.true_impact_se ?? 0, b!.true_impact_se ?? 0);
   const flipped = !close && a && b && a.plus_minus_pg != null && b.plus_minus_pg != null && a.true_impact != null && b.true_impact != null &&

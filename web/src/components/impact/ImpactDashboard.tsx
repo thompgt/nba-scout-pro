@@ -47,7 +47,7 @@ function Detail({ r }: { r: ImpactRow }) {
         <Stat label="Offense / 48" value={signed(r.apm_off)} hint={`${ordinal(r.pctl?.apm_off)} pctl · rough split`} tone="text-emerald-300" />
         <Stat label="Defense / 48" value={signed(r.apm_def)} hint={`${ordinal(r.pctl?.apm_def)} pctl · rough split`} tone="text-cyan-300" />
         <Stat label="Estimated impact / 48" value={signed(ti)}
-              hint={ti != null && se != null ? `${ordinal(r.pctl?.true_impact)} pctl · 90% [${signed(ti - 1.645 * se)}, ${signed(ti + 1.645 * se)}]` : undefined} />
+              hint={ti != null && se != null ? `${ordinal(r.pctl?.true_impact)} pctl · range [${signed(ti - 1.645 * se)}, ${signed(ti + 1.645 * se)}]` : undefined} />
       </div>
       <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
         <p className="mb-3 text-sm text-slate-300">
@@ -92,7 +92,8 @@ function Methodology() {
         </p>
         <p className="mt-2 text-slate-400">
           There is no play-by-play yet, so shared floor time is estimated from minutes, and teammates who usually play together are hard to
-          separate. Ratings also move a lot from one season to the next, so treat small gaps between players as ties.
+          separate. In simulated seasons the ranges shown held the true value about 8 times in 10, so the real uncertainty is somewhat wider,
+          most of all for the best and worst players. Ratings also move a lot from one season to the next, so treat small gaps between players as ties.
         </p>
       </div>
     </div>

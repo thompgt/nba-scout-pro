@@ -8,7 +8,7 @@ const PLOT = WIDTH - LEFT - 16;
 
 const fmt = (v: number | null) => (v == null ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(1)}`);
 
-/** Estimate and 90% interval, one row per player. Server-rendered SVG, no client JS. */
+/** Estimate and range (1.645 standard errors; about 80% coverage in simulation), one row per player. Server-rendered SVG, no client JS. */
 export default function ForestPlot({ rows, focus }: { rows: ImpactRow[]; focus: number }) {
   const values = rows.flatMap((r) => r.true_impact == null ? [] : [Math.abs(r.true_impact) + 1.645 * (r.true_impact_se ?? 0)]);
   // cap the axis so one very wide interval cannot squash the rest
@@ -21,9 +21,9 @@ export default function ForestPlot({ rows, focus }: { rows: ImpactRow[]; focus: 
     <div className="overflow-x-auto">
       <div className="mb-2 flex gap-4 text-xs text-slate-400">
         <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded" style={{ background: NET }} /> Estimated impact</span>
-        <span>dot = estimate, bar = 90% interval (clipped at the axis)</span>
+        <span>dot = estimate, bar = likely range (clipped at the axis)</span>
       </div>
-      <svg viewBox={`0 0 ${WIDTH} ${height}`} className="w-full min-w-[640px]" role="img" aria-label="Estimated impact per player with 90% intervals">
+      <svg viewBox={`0 0 ${WIDTH} ${height}`} className="w-full min-w-[640px]" role="img" aria-label="Estimated impact per player with likely ranges">
         {ticks.map((t) => (
           <g key={t}>
             <line x1={x(t)} x2={x(t)} y1={8} y2={height - 24} stroke={t === 0 ? "#64748b" : "#1e293b"} strokeDasharray={t === 0 ? "4 3" : undefined} />
