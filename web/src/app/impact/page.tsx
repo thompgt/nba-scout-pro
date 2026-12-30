@@ -5,14 +5,14 @@ import Header from "@/components/Header";
 import ImpactDashboard from "@/components/impact/ImpactDashboard";
 
 export const metadata: Metadata = {
-  title: "True Impact · NBA Scout Pro",
-  description: "Player impact with every teammate and opponent held constant: a network adjusted plus-minus with a double ML cross-check.",
+  title: "Estimated Impact · NBA Scout Pro",
+  description: "Estimated player impact on team margin, adjusted for teammates and opponents (network adjusted plus-minus).",
 };
 
 export default function ImpactPage({ searchParams }: PageProps<"/impact">) {
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <Header subtitle="True Impact: what a player is worth to his team's margin once his supporting cast is accounted for." />
+      <Header subtitle="Estimated Impact: how a player's team fares with him on court, adjusted for teammates and opponents." />
       <Suspense fallback={<DashboardSkeleton />}>
         <ImpactDashboard searchParams={searchParams} />
       </Suspense>

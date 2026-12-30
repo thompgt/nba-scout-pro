@@ -97,7 +97,6 @@ export async function getImpact(season: string): Promise<ImpactRow[]> {
            cast_value::float8 as cast_value, cast_pctl::float8 as cast_pctl,
            apm::float8 as apm, apm_se::float8 as apm_se, apm_off::float8 as apm_off, apm_def::float8 as apm_def,
            box_prior::float8 as box_prior,
-           dml_theta::float8 as dml_theta, dml_se::float8 as dml_se, dml_lo::float8 as dml_lo, dml_hi::float8 as dml_hi,
            true_impact::float8 as true_impact, true_impact_se::float8 as true_impact_se
     from gold.player_true_impact
     where season = ${season}
