@@ -15,10 +15,13 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from tempfile import SpooledTemporaryFile
+from urllib.parse import urlsplit
 
 import pyarrow as pa
 import pyarrow.compute as pc
+import requests
 from pyarrow import csv
 from pyiceberg.catalog import Catalog
 from sqlalchemy import Connection, create_engine, text
@@ -26,7 +29,7 @@ from sqlalchemy.engine import URL
 
 from .build import Manifest, publishable_manifest
 from .config import Settings
-from .db import postgres_url
+from .db import LOCAL_HOSTS, postgres_url
 from .gold import GOLD_TABLES
 
 log = logging.getLogger(__name__)
@@ -116,6 +119,28 @@ def record(conn: Connection, manifest: Manifest, counts: dict[str, int]) -> None
            "silver": json.dumps(manifest.silver), "run_id": manifest.mlflow_run_id})
 
 
+def refresh_web() -> None:
+    """Tell the web app to drop its cached pages. The data is already live, so a problem here is only a warning."""
+    base, secret = os.getenv("NBA_WEB_URL"), os.getenv("NBA_REVALIDATE_SECRET")
+    if not base or not secret:
+        log.warning("web cache not cleared (NBA_WEB_URL or NBA_REVALIDATE_SECRET is not set): "
+                    "pages can show the previous build for hours")
+        return
+    try:
+        url = urlsplit(base)
+        # Plain http would expose the secret, except on this machine or between containers (names without a dot)
+        if url.scheme != "https" and url.hostname not in LOCAL_HOSTS and "." in (url.hostname or "."):
+            raise ValueError("NBA_WEB_URL must be https")
+        response = requests.post(f"{base.rstrip('/')}/api/revalidate", timeout=15, allow_redirects=False,
+                                 headers={"Authorization": f"Bearer {secret}"})
+        if response.status_code != 200:
+            raise RuntimeError(f"HTTP {response.status_code}")
+        log.info("web cache cleared")
+    except (requests.RequestException, RuntimeError, ValueError) as e:
+        log.warning("the build is live, but the web cache was not cleared, so pages can show the previous build "
+                    "for hours: %s", e)
+
+
 def publish(settings: Settings, catalog: Catalog) -> dict[str, int]:
     manifest = publishable_manifest(settings)  # before connecting: a held build never reaches the database
     url = neon_url()
@@ -137,4 +162,5 @@ def publish(settings: Settings, catalog: Catalog) -> dict[str, int]:
         log.info("build %s is live", manifest.build_id)
     finally:
         engine.dispose()
+    refresh_web()
     return counts

@@ -1,7 +1,9 @@
 """Publishing to a real Postgres: all tables change together, or none do."""
 import logging
 import math
+import threading
 from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pyarrow as pa
 import pytest
@@ -32,6 +34,7 @@ def build(tmp_path_factory):
 @pytest.fixture
 def target(db, monkeypatch):
     monkeypatch.setenv("NEON_PIPELINE_DATABASE_URL", db.url.render_as_string(hide_password=False))
+    monkeypatch.delenv("NBA_WEB_URL", raising=False)  # never call a real site from a test
     return db
 
 
@@ -117,3 +120,42 @@ def test_player_is_named_as_in_the_latest_season():
                         "season": ["2025-26", "2024-25", "2024-25"]})
     assert pub.latest(profile, "player_id", "player_name").sort_by("player_id").to_pylist() == [
         {"player_id": 1, "player_name": "New"}, {"player_id": 2, "player_name": "B"}]
+
+
+class Web(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.server.seen.append((self.path, self.headers["Authorization"]))
+        self.send_response(self.server.status)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def web(monkeypatch):
+    server = HTTPServer(("127.0.0.1", 0), Web)
+    server.seen, server.status = [], 200
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("NBA_WEB_URL", f"http://127.0.0.1:{server.server_port}/")
+    monkeypatch.setenv("NBA_REVALIDATE_SECRET", "s3cret")
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.mark.parametrize("status, message", [(200, "web cache cleared"), (401, "HTTP 401"), (302, "HTTP 302")])
+def test_web_cache_is_cleared_with_the_secret(web, caplog, status, message):
+    web.status = status
+    with caplog.at_level(logging.INFO):
+        pub.refresh_web()  # a failure is reported, not raised: the data is already live
+    assert web.seen == [("/api/revalidate", "Bearer s3cret")]
+    assert message in caplog.text and "s3cret" not in caplog.text
+
+
+def test_secret_is_not_sent_over_plain_http(monkeypatch, caplog):
+    monkeypatch.setenv("NBA_WEB_URL", "http://example.com")
+    monkeypatch.setenv("NBA_REVALIDATE_SECRET", "s3cret")
+    monkeypatch.setattr(pub.requests, "post", lambda *a, **k: pytest.fail("sent"))
+    pub.refresh_web()
+    assert "must be https" in caplog.text

@@ -89,6 +89,8 @@ alembic upgrade head
 
 `publish` needs the migrated schema and stops with a message, changing nothing, if a migration is missing. It replaces all rows of every gold table in one transaction, so readers see the previous build until the new one is complete, and a failure on any table leaves everything as it was. Each publish adds a row to `gold.publish_log`: the build ID, time, row counts, Iceberg snapshot IDs and MLflow run ID.
 
+After a publish, the pipeline clears the web app's page cache if `NBA_WEB_URL` (the site's address) and `NBA_REVALIDATE_SECRET` (any long random string, set to the same value for the web app) are set. Otherwise pages can show the previous build for hours.
+
 The migration and publish tests need a local Postgres and are skipped without one; the `server` fixture in `tests/conftest.py` shows how to start it. CI runs them.
 
 ### Run it
@@ -126,4 +128,4 @@ mlflow ui --backend-store-uri sqlite:///lake/mlflow.db
 - Use least-privilege roles from [`sql/neon_roles.sql`](sql/neon_roles.sql): `nba_pipeline` writes rows in `gold` through `NEON_PIPELINE_DATABASE_URL`, and the app reads it with the read-only `nba_app` through `NEON_DATABASE_URL`. `nba_api` (for the planned API) reads `gold` and writes only to `app`. Only the owner can change tables.
 - Seasons are strictly validated, and lake paths can't escape the lake root. Table names come from a fixed allowlist, and rows are loaded with `COPY`.
 - Writes are atomic: bronze uses temp-file-then-rename, Iceberg commits a snapshot per write, and Neon gets the whole build in one transaction.
-- Dependencies are pinned. CI runs the Python tests, ruff, and the web app's ESLint and type checks with read-only permissions and no credentials.
+- Dependencies are pinned. CI runs the Python tests, ruff, and the web app's ESLint, type checks and unit tests with read-only permissions and no credentials.
