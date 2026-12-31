@@ -1,0 +1,61 @@
+# docker compose --profile core up --build
+# Postgres and the web app with an invented sample season: no cloud account, API key or NBA data needed.
+# Settings (all optional, from the shell or .env): NBA_WEB_PORT, NBA_DB_PORT, NBA_DB_PASSWORD, GEMINI_API_KEY.
+name: nba-scout
+
+x-db-url: &db-url postgresql://postgres:${NBA_DB_PASSWORD:-local}@db:5432/nba?sslmode=disable
+
+services:
+  db:
+    image: postgres:17-alpine
+    profiles: [core]
+    environment:
+      POSTGRES_DB: nba
+      POSTGRES_PASSWORD: ${NBA_DB_PASSWORD:-local} # reachable from this machine only
+    ports: ["127.0.0.1:${NBA_DB_PORT:-55432}:5432"]
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -U postgres -d nba
+      interval: 3s
+      retries: 20
+    mem_limit: 512m
+
+  migrate:
+    build: .
+    image: nba-scout-pipeline
+    profiles: [core]
+    entrypoint: [alembic, upgrade, head]
+    environment:
+      NBA_MIGRATION_DATABASE_URL: *db-url
+    depends_on:
+      db: { condition: service_healthy }
+    mem_limit: 512m
+
+  sample: # builds the sample season with the real pipeline; does nothing if the database already has a build
+    image: nba-scout-pipeline
+    profiles: [core]
+    command: sample
+    environment:
+      NEON_PIPELINE_DATABASE_URL: *db-url
+      NBA_MLFLOW: "0"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    mem_limit: 3g
+    cpus: 4
+
+  web:
+    build: ./web
+    image: nba-scout-web
+    profiles: [core]
+    environment:
+      NEON_DATABASE_URL: *db-url
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      NBA_REVALIDATE_SECRET: ${NBA_REVALIDATE_SECRET:-}
+    ports: ["127.0.0.1:${NBA_WEB_PORT:-3100}:3000"]
+    depends_on:
+      sample: { condition: service_completed_successfully }
+    restart: unless-stopped
+    mem_limit: 512m
+
+volumes:
+  db:

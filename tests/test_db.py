@@ -10,6 +10,9 @@ from pipeline.db import postgres_url
     ("postgresql://u:p@db.neon.tech/x?sslmode=verify-full", "verify-full"),
     ("postgresql://u:p@localhost/x", "require"),  # a local database has to ask
     ("postgresql://u:p@127.0.0.1/x?sslmode=disable", "disable"),
+    ("postgresql://u:p@db/x?sslmode=disable", "disable"),  # a container in the same Compose network
+    ("postgresql://u:p@db/x", "require"),
+    ("postgresql://u:p@[2001:db8::1]/x?sslmode=disable", "require"),
 ])
 def test_tls_is_enforced_except_for_a_local_opt_out(monkeypatch, url, sslmode):
     monkeypatch.setenv("SOME_URL", url)

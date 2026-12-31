@@ -12,7 +12,7 @@ npm run lint && npm run typecheck && npm test   # the checks CI runs
 
 | Variable | Purpose |
 |---|---|
-| `NEON_DATABASE_URL` | Neon connection string. Use the read-only `nba_app` role from `../sql/neon_roles.sql`. |
+| `NEON_DATABASE_URL` | Postgres connection string (Neon, or any other Postgres 17). Use the read-only `nba_app` role from `../sql/neon_roles.sql`. |
 | `GEMINI_API_KEY` | Server-only key for the AI scouting report. Optional: without it the report returns 503. |
 | `NBA_REVALIDATE_SECRET` | Optional. Any long random string, the same one the pipeline has. Without it, pages refresh within hours of a publish instead of straight away. |
 | `NBA_MLFLOW_DB` | Optional. Path to the pipeline's MLflow store for the Models tab. Default: `../lake/mlflow.db`. |
@@ -28,5 +28,6 @@ npm run lint && npm run typecheck && npm test   # the checks CI runs
 
 ## Security
 - A CSP, `X-Frame-Options: DENY`, `nosniff`, HSTS, and a referrer and permissions policy are set in `next.config.ts`.
+- The database connection always uses TLS and checks the certificate. Only a local database can opt out, with `sslmode=disable`.
 - Secrets live only in server modules (`import "server-only"`). No secret uses a `NEXT_PUBLIC_` prefix (the only one, `NEXT_PUBLIC_MODELS_TAB`, is an on/off flag).
 - Images are limited to `cdn.nba.com/headshots/**`.

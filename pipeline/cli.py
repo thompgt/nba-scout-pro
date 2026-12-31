@@ -6,6 +6,7 @@
     python -m pipeline gold                # rebuild gold from existing silver (no API calls)
     python -m pipeline pbp --season 2025-26 [--limit 50]   # play-by-play, one call per game; resumable
     python -m pipeline evaluate --season 2025-26   # score the impact ratings on games they have not seen
+    python -m pipeline sample              # fill an empty local database with an invented season
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from .evaluate import evaluate_season
 from .gold import build_gold
 from .pbp import ingest_pbp, season_game_ids
 from .publish import publish
+from .sample import publish_sample
 from .silver import build_silver
 
 # pyiceberg warns when an overwrite filter matches nothing (first load of a partition): expected.
@@ -28,7 +30,7 @@ warnings.filterwarnings("ignore", message="Delete operation did not match any re
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="pipeline")
-    parser.add_argument("command", choices=["run", "gold", "publish", "pbp", "evaluate"])
+    parser.add_argument("command", choices=["run", "gold", "publish", "pbp", "evaluate", "sample"])
     parser.add_argument("--season", action="append", type=validate_season,
                         help="Season(s) to ingest, e.g. 2024-25. Default: the 2 most recent seasons with data.")
     parser.add_argument("--no-publish", action="store_true", help="Skip publishing gold to Neon")
@@ -42,6 +44,9 @@ def main(argv: list[str] | None = None) -> None:
     for noisy in ("httpx", "urllib3", "dbt"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
+    if args.command == "sample":  # its own temporary lake: never the real one
+        publish_sample()
+        return
     settings = get_settings()
     if args.command == "pbp":
         for season in args.season:

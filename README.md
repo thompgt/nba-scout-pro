@@ -19,7 +19,7 @@ An end-to-end NBA Player Analytics & Comparison application.
 - **Legacy Dashboard:** the original Streamlit UI (`app.py`), also switched to read the gold tables.
 
 ## Roadmap
-Planned upgrades (API, scouting agent, what-if archetypes, metrics explorer, lineup data) are described in the [platform upgrade PRD](docs/PRD.md), with the build order in the [development plan](docs/PLAN.md). None of them are built yet.
+Planned upgrades (API, scouting agent, what-if archetypes, metrics explorer, lineup data) are described in the [platform upgrade PRD](docs/PRD.md), with the build order in the [development plan](docs/PLAN.md). Phase 1 (database, publishing and Docker) is built; the features themselves are not yet.
 
 ## Visualizations
 
@@ -30,6 +30,24 @@ Planned upgrades (API, scouting agent, what-if archetypes, metrics explorer, lin
 ![NBA Archetypes](archetypes.png)
 
 ## Getting Started
+
+### Try it with Docker
+No cloud account, API key or NBA data needed:
+
+```bash
+docker compose --profile core up --build   # then open http://localhost:3100
+```
+
+This starts Postgres and the web app, and fills the database by running the real pipeline on an invented season: 8 made-up teams and 96 made-up players (`pipeline/sample.py`). The first run downloads and builds the images, which takes several minutes. Later starts reuse the database; `docker compose --profile core down -v` deletes it.
+
+| Setting (shell or `.env`) | Default | |
+|---|---|---|
+| `NBA_WEB_PORT` | 3100 | Web app, on this machine only |
+| `NBA_DB_PORT` | 55432 | Postgres, on this machine only |
+| `NBA_DB_PASSWORD` | `local` | Set it before the first start |
+| `GEMINI_API_KEY` | none | Turns on the AI scouting report |
+
+### Run it with real data
 
 1. Clone the repository.
 2. Install dependencies: `pip install -r requirements.txt`
@@ -101,6 +119,7 @@ python -m pipeline run --no-publish     # keep everything local
 python -m pipeline run --season 2024-25 # specific season(s)
 python -m pipeline gold                 # rebuild gold from existing silver (no API calls)
 python -m pipeline evaluate --season 2025-26   # score the impact ratings on games they have not seen
+python -m pipeline sample               # fill an empty local database with an invented season (used by Docker)
 python -m pipeline publish              # republish the latest complete gold build to Neon
 python -m pipeline pbp --season 2025-26 # play-by-play for finished games (about 1.5 h per season; resumable, --limit N for part)
 python -m pytest                        # offline tests (synthetic data, no network)
@@ -124,7 +143,7 @@ mlflow ui --backend-store-uri sqlite:///lake/mlflow.db
 
 ### Security
 - Secrets come only from environment variables (`.env` is git-ignored). Connection strings are never logged.
-- TLS is enforced for Postgres (`sslmode=require` is added if missing). Only a database on this machine can opt out, with `sslmode=disable`.
+- TLS is enforced for Postgres (`sslmode=require` is added if missing). Only a database on this machine, or in the same Compose network, can opt out, with `sslmode=disable`.
 - Use least-privilege roles from [`sql/neon_roles.sql`](sql/neon_roles.sql): `nba_pipeline` writes rows in `gold` through `NEON_PIPELINE_DATABASE_URL`, and the app reads it with the read-only `nba_app` through `NEON_DATABASE_URL`. `nba_api` (for the planned API) reads `gold` and writes only to `app`. Only the owner can change tables.
 - Seasons are strictly validated, and lake paths can't escape the lake root. Table names come from a fixed allowlist, and rows are loaded with `COPY`.
 - Writes are atomic: bronze uses temp-file-then-rename, Iceberg commits a snapshot per write, and Neon gets the whole build in one transaction.

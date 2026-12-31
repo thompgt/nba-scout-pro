@@ -1,0 +1,10 @@
+# Only what the pipeline image needs: no lake, no .env, no web app
+*
+!pipeline
+!migrations
+!dbt
+!alembic.ini
+!requirements-pipeline.txt
+**/__pycache__
+dbt/nba_gold/target
+dbt/nba_gold/logs

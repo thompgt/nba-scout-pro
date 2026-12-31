@@ -16,6 +16,9 @@ Each numbered item is one pull request. Requirement IDs (DB-1, P1, ...) refer to
 
 ## Phase 1: Foundations
 
+**Status, 31 December 2026:** all seven items are built. Migrating Neon is the one step left: a copy of the live database
+migrated in 13 seconds and then took a full publish.
+
 1. **Baseline:** commit `pbp.py` with tests and a CLI command. Add ruff, ESLint and type checks to CI.
 2. **Form fix:** filter game types, and add a dbt test that every form row has a player-season.
 3. **Build manifest:** record the build ID, snapshot IDs, MLflow run ID and row counts.
