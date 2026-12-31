@@ -80,16 +80,16 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
 Each gold build gets one build ID and a manifest, `lake/builds/<build_id>.json`: the Iceberg snapshot and row count of every gold table, the silver snapshots they came from, and the MLflow run ID. The manifest is written last, so a build that fails midway leaves none. `publish` sends the latest complete build to Neon, reading exactly the snapshots it lists, and refuses a build marked as held (`held_reason`). A lake built before manifests existed needs one `python -m pipeline gold` before it can publish.
 
 ### Database schema
-The Postgres schema is managed with [Alembic](https://alembic.sqlalchemy.org) migrations in `migrations/`. They add `player` and `team` tables, link every gold row to a player-season with foreign keys, check values such as percentiles (0-100), index the lookups the app makes, and create an `app` schema for data the application writes. Existing gold tables are converted in place.
+The Postgres schema is managed with [Alembic](https://alembic.sqlalchemy.org) migrations in `migrations/`. They add `player` and `team` tables and a `publish_log`, link every gold row to a player-season with foreign keys, check values such as percentiles (0-100), index the lookups the app makes, and create an `app` schema for data the application writes. Existing gold tables are converted in place.
 
 ```bash
 export NBA_MIGRATION_DATABASE_URL=...   # the owner role; there is no fallback to the other URLs
 alembic upgrade head
 ```
 
-> **Do not migrate Neon yet.** `publish` still drops and recreates tables, which the foreign keys refuse, so it fails on a migrated database (nothing is lost). The next change in the [development plan](docs/PLAN.md) makes publish use this schema.
+`publish` needs the migrated schema and stops with a message, changing nothing, if a migration is missing. It replaces all rows of every gold table in one transaction, so readers see the previous build until the new one is complete, and a failure on any table leaves everything as it was. Each publish adds a row to `gold.publish_log`: the build ID, time, row counts, Iceberg snapshot IDs and MLflow run ID.
 
-The migration tests need a local Postgres and are skipped without one; `tests/test_migrations.py` shows how to start it.
+The migration and publish tests need a local Postgres and are skipped without one; the `server` fixture in `tests/conftest.py` shows how to start it. CI runs them.
 
 ### Run it
 ```bash
@@ -124,6 +124,6 @@ mlflow ui --backend-store-uri sqlite:///lake/mlflow.db
 - Secrets come only from environment variables (`.env` is git-ignored). Connection strings are never logged.
 - TLS is enforced for Postgres (`sslmode=require` is added if missing). Only a database on this machine can opt out, with `sslmode=disable`.
 - Use least-privilege roles from [`sql/neon_roles.sql`](sql/neon_roles.sql): `nba_pipeline` writes rows in `gold` through `NEON_PIPELINE_DATABASE_URL`, and the app reads it with the read-only `nba_app` through `NEON_DATABASE_URL`. `nba_api` (for the planned API) reads `gold` and writes only to `app`. Only the owner can change tables.
-- Seasons are strictly validated, and lake paths can't escape the lake root. Table names come from a fixed allowlist, and inserts are parameterized.
-- Writes are atomic: bronze uses temp-file-then-rename, Iceberg commits a snapshot per write, and Neon loads into a staging table and swaps it in one transaction.
+- Seasons are strictly validated, and lake paths can't escape the lake root. Table names come from a fixed allowlist, and rows are loaded with `COPY`.
+- Writes are atomic: bronze uses temp-file-then-rename, Iceberg commits a snapshot per write, and Neon gets the whole build in one transaction.
 - Dependencies are pinned. CI runs the Python tests, ruff, and the web app's ESLint and type checks with read-only permissions and no credentials.

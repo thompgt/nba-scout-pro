@@ -1,8 +1,15 @@
+import os
+import secrets
+
 import numpy as np
 import pandas as pd
 import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, text
 
-from pipeline.config import Settings
+from pipeline.config import REPO_ROOT, Settings
+from pipeline.db import LOCAL_HOSTS, postgres_url
 
 COUNTING = ["FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "REB", "AST", "TOV", "STL", "BLK", "PF", "PTS"]
 
@@ -20,8 +27,7 @@ def _counting(rng, n, scale):
     return d
 
 
-@pytest.fixture
-def raw_frames():
+def make_raw_frames():
     """Synthetic bronze frames shaped like nba_api output (no network)."""
     rng = np.random.default_rng(0)
     n, games = 30, 12
@@ -55,5 +61,51 @@ def raw_frames():
 
 
 @pytest.fixture
+def raw_frames():
+    return make_raw_frames()
+
+
+@pytest.fixture
 def settings(tmp_path):
     return Settings(lake_root=tmp_path)
+
+
+@pytest.fixture
+def server():
+    """A local Postgres. Tests that use it are skipped unless TEST_POSTGRES_URL points at one, for example:
+
+        docker run -d --name nba-test-pg -e POSTGRES_PASSWORD=local -p 127.0.0.1:55440:5432 postgres:17-alpine
+        TEST_POSTGRES_URL="postgresql://postgres:local@127.0.0.1:55440/postgres?sslmode=disable"
+    """
+    if not os.getenv("TEST_POSTGRES_URL"):
+        pytest.skip("needs TEST_POSTGRES_URL (local Postgres)")
+    url = postgres_url("TEST_POSTGRES_URL")
+    assert url.host in LOCAL_HOSTS, "tests only run against a local Postgres"
+    engine = create_engine(url, isolation_level="AUTOCOMMIT")
+    with engine.connect() as conn:
+        yield conn, url
+    engine.dispose()
+
+
+@pytest.fixture
+def db(server, monkeypatch):
+    """An empty database for one test, dropped afterwards."""
+    conn, url = server
+    name = f"nba_test_{secrets.token_hex(4)}"
+    conn.execute(text(f"create database {name}"))
+    url = url.set(database=name)
+    monkeypatch.setenv("NBA_MIGRATION_DATABASE_URL", url.render_as_string(hide_password=False))
+    engine = create_engine(url)
+    yield engine
+    engine.dispose()
+    conn.execute(text(f"drop database {name} with (force)"))
+
+
+def migrate(revision="head"):
+    command.upgrade(Config(REPO_ROOT / "alembic.ini"), revision)
+
+
+def run(engine, sql):
+    with engine.begin() as conn:
+        result = conn.execute(text(sql))
+        return result.fetchall() if result.returns_rows else None
