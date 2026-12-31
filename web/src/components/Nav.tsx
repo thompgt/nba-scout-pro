@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { href: "/", label: "Player A vs B" },
   { href: "/impact", label: "Estimated Impact" },
+  { href: "/explore", label: "Explorer" },
   // Developer tab: reads the local MLflow store, so it is only shown where the page is enabled (see lib/mlflow.ts).
   ...(process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_MODELS_TAB === "1"
     ? [{ href: "/models", label: "Models" }] : []),
@@ -14,7 +15,7 @@ const TABS = [
 export default function Nav() {
   const path = usePathname();
   return (
-    <nav aria-label="Sections" className="flex gap-1 rounded-xl border border-slate-800 bg-slate-900/60 p-1 text-sm">
+    <nav aria-label="Sections" className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60 p-1 text-sm">
       {TABS.map((t) => {
         const active = t.href === "/" ? path === "/" : path.startsWith(t.href);
         return (

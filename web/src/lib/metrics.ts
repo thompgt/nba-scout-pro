@@ -51,7 +51,8 @@ export const toDisplay = (key: MetricKey, v: number) => (metric(key).format === 
 export function formatMetric(key: MetricKey, v: number | null | undefined): string {
   if (v == null) return "–";
   const { format } = metric(key);
-  return `${format === "signed" && v > 0 ? "+" : ""}${toDisplay(key, v).toFixed(1)}${format === "percent" ? "%" : ""}`;
+  const text = toDisplay(key, v).toFixed(1).replace(/^-0\.0$/, "0.0");
+  return `${format === "signed" && Number(text) > 0 ? "+" : ""}${text}${format === "percent" ? "%" : ""}`;
 }
 
 export function weightOf(r: SeasonStats, w: Weight): number {
