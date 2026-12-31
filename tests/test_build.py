@@ -60,7 +60,7 @@ def test_publish_reads_the_builds_own_snapshot(settings):
     table = write_table(catalog, TABLE, pa.table({"x": [1, 2, 3]}))
     m = manifest(**{TABLE: TableVersion(snapshot_id(table), 3)})
     write_table(catalog, TABLE, pa.table({"x": [9]}))  # a later build that failed before its manifest
-    assert sorted(pub.read_table(catalog, m, TABLE).x) == [1, 2, 3]
+    assert sorted(pub.read_table(catalog, m, TABLE)["x"].to_pylist()) == [1, 2, 3]
 
 
 def test_row_count_must_match_the_manifest(settings):
@@ -76,4 +76,4 @@ def test_empty_table_can_be_published(settings):
     catalog = get_catalog(settings)
     write_table(catalog, TABLE, pa.table({"x": [1]}))
     table = write_table(catalog, TABLE, pa.table({"x": pa.array([], pa.int64())}))
-    assert pub.read_table(catalog, manifest(**{TABLE: TableVersion(snapshot_id(table), 0)}), TABLE).empty
+    assert pub.read_table(catalog, manifest(**{TABLE: TableVersion(snapshot_id(table), 0)}), TABLE).num_rows == 0

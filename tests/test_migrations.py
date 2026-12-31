@@ -1,25 +1,14 @@
-"""Migrations against a real Postgres. Skipped unless TEST_POSTGRES_URL points at a local server, for example:
-
-    docker run -d --name nba-test-pg -e POSTGRES_PASSWORD=local -p 127.0.0.1:55440:5432 postgres:17-alpine
-    TEST_POSTGRES_URL="postgresql://postgres:local@127.0.0.1:55440/postgres?sslmode=disable"
-
-Each test gets its own database, dropped afterwards.
-"""
-import os
+"""Migrations against a real Postgres (see the `db` fixture in conftest.py)."""
 import re
 import secrets
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import create_engine, text
+from conftest import migrate, run
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from pipeline.config import REPO_ROOT
-from pipeline.db import LOCAL_HOSTS, postgres_url
 from pipeline.gold import GOLD_TABLES
-
-pytestmark = pytest.mark.skipif(not os.getenv("TEST_POSTGRES_URL"), reason="needs TEST_POSTGRES_URL (local Postgres)")
 
 KEY = "1-2025-26"
 SEED = f"""
@@ -30,44 +19,11 @@ SEED = f"""
 """
 
 
-@pytest.fixture
-def server():
-    url = postgres_url("TEST_POSTGRES_URL")
-    assert url.host in LOCAL_HOSTS, "tests only run against a local Postgres"
-    engine = create_engine(url, isolation_level="AUTOCOMMIT")
-    with engine.connect() as conn:
-        yield conn, url
-    engine.dispose()
-
-
-@pytest.fixture
-def db(server, monkeypatch):
-    conn, url = server
-    name = f"nba_test_{secrets.token_hex(4)}"
-    conn.execute(text(f"create database {name}"))
-    url = url.set(database=name)
-    monkeypatch.setenv("NBA_MIGRATION_DATABASE_URL", url.render_as_string(hide_password=False))
-    engine = create_engine(url)
-    yield engine
-    engine.dispose()
-    conn.execute(text(f"drop database {name} with (force)"))
-
-
-def migrate(revision="head"):
-    command.upgrade(Config(REPO_ROOT / "alembic.ini"), revision)
-
-
-def run(engine, sql):
-    with engine.begin() as conn:
-        result = conn.execute(text(sql))
-        return result.fetchall() if result.returns_rows else None
-
-
 def test_empty_database_is_built_from_scratch(db):
     migrate()
     migrate()  # nothing left to do
     tables = {r[0] for r in run(db, "select table_name from information_schema.tables where table_schema = 'gold'")}
-    assert tables == {m.removeprefix("gold_") for m in GOLD_TABLES} | {"player", "team"}
+    assert tables == {m.removeprefix("gold_") for m in GOLD_TABLES} | {"player", "team", "publish_log"}
 
 
 def test_existing_tables_are_converted_with_their_rows(db):
