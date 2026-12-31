@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { sql } from "./db";
+import type { GameRow } from "./form";
 import type { ArchetypePoint, ArchetypeWeight, ImpactRow, PlayerOption, Profile, ShotBin, ShotZone } from "./types";
 
 // Gold tables change only when the pipeline publishes, so cache reads for hours.
@@ -84,6 +85,19 @@ export async function getShotZones(season: string, playerId: number): Promise<Sh
     from gold.player_shot_zones where season = ${season} and player_id = ${playerId}
     order by fga desc`;
   return rows as unknown as ShotZone[];
+}
+
+/** Every game that counts towards form (regular season, play-in, playoffs), oldest first. */
+export async function getGames(season: string, playerId: number): Promise<GameRow[]> {
+  "use cache";
+  goldCache();
+  const rows = await sql`
+    select to_char(game_date, 'YYYY-MM-DD') as game_date, matchup, wl, min::float8 as min,
+           pts::int as pts, reb::int as reb, ast::int as ast, fga::int as fga, fta::int as fta,
+           plus_minus::float8 as plus_minus
+    from gold.player_game_form where season = ${season} and player_id = ${playerId}
+    order by game_date, game_id`;
+  return rows as unknown as GameRow[];
 }
 
 export async function getImpact(season: string): Promise<ImpactRow[]> {

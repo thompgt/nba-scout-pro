@@ -1,9 +1,10 @@
-import { getArchetypeMap, getArchetypeMix, getImpact, getPlayers, getProfile, getSeasons, getShotBins, getShotZones } from "@/lib/data";
+import { getArchetypeMap, getArchetypeMix, getGames, getImpact, getPlayers, getProfile, getSeasons, getShotBins, getShotZones } from "@/lib/data";
 import { searchSchema } from "@/lib/validation";
 import ArchetypeMap from "./ArchetypeMap";
 import ArchetypeMix from "./ArchetypeMix";
 import Card from "./Card";
 import Controls from "./Controls";
+import FormChart from "./FormChart";
 import ImpactHeadToHead from "./impact/ImpactHeadToHead";
 import { enrichImpact } from "@/lib/impact";
 import PercentileRadar from "./PercentileRadar";
@@ -33,13 +34,13 @@ export default async function Dashboard({ searchParams }: { searchParams: PagePr
   const season = query.season && seasons.includes(query.season) ? query.season : seasons[0];
   const players = await getPlayers(season);
   const ids = new Set(players.map((p) => p.player_id));
-  const pick = (id: number | undefined, fallback: number, index: number) =>
-    id && ids.has(id) ? id : ids.has(fallback) ? fallback : players[index]?.player_id;
-  const aId = pick(query.a, DEFAULT_A, 0);
-  const bId = pick(query.b, DEFAULT_B, 1);
+  const pick = (id: number | undefined, fallbacks: number[], other?: number) =>
+    id && ids.has(id) ? id : [...fallbacks, ...players.map((p) => p.player_id)].find((f) => ids.has(f) && f !== other);
+  const aId = pick(query.a, [DEFAULT_A, DEFAULT_B], query.b);
+  const bId = pick(query.b, [DEFAULT_B, DEFAULT_A], aId);
   if (!aId || !bId) return <Card title="Not enough qualified players in this season yet" />;
 
-  const [a, b, map, binsA, binsB, zonesA, zonesB, impactRaw, mixA, mixB] = await Promise.all([
+  const [a, b, map, binsA, binsB, zonesA, zonesB, impactRaw, mixA, mixB, gamesA, gamesB] = await Promise.all([
     getProfile(season, aId),
     getProfile(season, bId),
     getArchetypeMap(season),
@@ -50,6 +51,8 @@ export default async function Dashboard({ searchParams }: { searchParams: PagePr
     getImpact(season),
     getArchetypeMix(season, aId),
     getArchetypeMix(season, bId),
+    getGames(season, aId),
+    getGames(season, bId),
   ]);
   const impact = enrichImpact(impactRaw);
   const impactA = impact.find((r) => r.player_id === aId);
@@ -74,6 +77,10 @@ export default async function Dashboard({ searchParams }: { searchParams: PagePr
           <StatBars a={a} b={b} />
         </Card>
       </div>
+
+      <Card title="Recent form" subtitle="Dots are single games, lines are the average of the last 10. Regular season, play-in and playoffs.">
+        <FormChart a={{ name: a.player_name, games: gamesA }} b={{ name: b.player_name, games: gamesB }} />
+      </Card>
 
       <Card title="Archetype mix" subtitle="Each player's style as a blend of this season's archetypes (PyTorch autoencoder on the same stats as the archetype map)">
         <ArchetypeMix a={mixA} b={mixB} nameA={a.player_name} nameB={b.player_name} hardA={a.archetype} hardB={b.archetype} />
