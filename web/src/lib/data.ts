@@ -4,7 +4,7 @@ import { sql } from "./db";
 import type { ArchetypePoint, ArchetypeWeight, ImpactRow, PlayerOption, Profile, ShotBin, ShotZone } from "./types";
 
 // Gold tables change only when the pipeline publishes, so cache reads for hours.
-// After a publish, call revalidateTag("gold") (or redeploy) to refresh immediately.
+// After a publish the pipeline calls POST /api/revalidate, which clears everything tagged "gold".
 function goldCache() {
   cacheLife("hours");
   cacheTag("gold");

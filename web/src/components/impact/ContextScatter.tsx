@@ -1,6 +1,7 @@
 "use client";
 
 import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
+import { ordinal } from "@/lib/impact";
 import type { ImpactRow } from "@/lib/types";
 
 type Point = ImpactRow & { x: number; y: number };
@@ -14,7 +15,7 @@ function PointTooltip({ active, payload }: TooltipProps) {
       <p className="font-medium text-slate-100">{p.player_name} <span className="text-slate-500">{p.team_abbreviation}</span></p>
       <p className="text-slate-400">Raw +/- per game: {p.x.toFixed(1)}</p>
       <p className="text-slate-400">Estimated impact (per 48): {p.y.toFixed(1)}</p>
-      <p className="text-slate-400">Supporting cast: {p.cast_pctl?.toFixed(0)}th pctl</p>
+      <p className="text-slate-400">Supporting cast: {p.cast_pctl == null ? "n/a" : `${ordinal(Math.round(p.cast_pctl))} pctl`}</p>
     </div>
   );
 }

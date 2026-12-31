@@ -17,7 +17,8 @@ export type Profile = PlayerOption & {
   net_rating: number | null;
   image_url: string;
   archetype: string | null;
-  percentiles: Record<string, number>;
+  /** null: not ranked, because the player is under the games or minutes minimum */
+  percentiles: Record<string, number | null> | null;
 };
 
 export type ArchetypeWeight = { archetype: string; weight: number };

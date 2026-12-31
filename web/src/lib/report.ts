@@ -1,23 +1,11 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { getProfile } from "./data";
-import { PERCENTILE_LABELS, type Profile } from "./types";
+import { describe } from "./describe";
 
 // Tried in order; the lite model is a fallback when the main one is overloaded (503) or rate limited (429).
 const GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
 const geminiUrl = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-
-function describe(p: Profile): string {
-  const pctl = Object.entries(PERCENTILE_LABELS)
-    .map(([k, label]) => `${label} ${Math.round(p.percentiles?.[k] ?? 0)}th`)
-    .join(", ");
-  return [
-    `### ${p.player_name} (${p.team_abbreviation}, ${p.archetype ?? "unclassified"})`,
-    `- ${p.gp} GP, ${p.mpg.toFixed(1)} MPG; ${p.pts_pg} PTS, ${p.reb_pg} REB, ${p.ast_pg} AST, ${p.stl_pg} STL, ${p.blk_pg} BLK per game`,
-    `- TS% ${((p.ts_pct ?? 0) * 100).toFixed(1)}, USG% ${((p.usg_pct ?? 0) * 100).toFixed(1)}, net rating ${p.net_rating ?? "n/a"}`,
-    `- League percentiles: ${pctl}`,
-  ].join("\n");
-}
 
 export class ReportError extends Error {
   constructor(message: string, readonly status: number) {
