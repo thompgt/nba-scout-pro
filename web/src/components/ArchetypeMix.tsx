@@ -1,4 +1,4 @@
-import { archetypeColors } from "@/lib/archetypes";
+import { archetypeColors, mixOverlap } from "@/lib/archetypes";
 import type { ArchetypeWeight } from "@/lib/types";
 
 const SHOW_LABEL = 0.12; // label a segment inside the bar only when it is wide enough to read
@@ -33,14 +33,13 @@ function Bar({ name, mix, colors }: { name: string; mix: ArchetypeWeight[]; colo
 }
 
 /** Head-to-head soft archetypes: each player's style as a blend of the season's archetypes, and how much of
- *  that blend the two share (sum over archetypes of the smaller of the two weights). */
+ *  that blend the two share. */
 export default function ArchetypeMix({ a, b, nameA, nameB, hardA, hardB }: {
   a: ArchetypeWeight[]; b: ArchetypeWeight[]; nameA: string; nameB: string; hardA: string | null; hardB: string | null;
 }) {
   if (!a.length || !b.length) return <p className="text-sm text-slate-400">No archetype mix for these players yet.</p>;
   const colors = archetypeColors([...a, ...b].map((m) => m.archetype));
-  const wb = new Map(b.map((m) => [m.archetype, m.weight]));
-  const overlap = a.reduce((s, m) => s + Math.min(m.weight, wb.get(m.archetype) ?? 0), 0);
+  const overlap = mixOverlap(a, b) ?? 0;
   const blended = [[nameA, a, hardA], [nameB, b, hardB]] as const;
   const notes = blended
     .filter(([, mix, hard]) => hard && mix[0] && mix[0].archetype !== hard)

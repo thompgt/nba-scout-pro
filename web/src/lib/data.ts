@@ -1,6 +1,8 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { sql } from "./db";
+import type { GameRow } from "./form";
+import type { SeasonStats } from "./metrics";
 import type { ArchetypePoint, ArchetypeWeight, ImpactRow, PlayerOption, Profile, ShotBin, ShotZone } from "./types";
 
 // Gold tables change only when the pipeline publishes, so cache reads for hours.
@@ -86,6 +88,19 @@ export async function getShotZones(season: string, playerId: number): Promise<Sh
   return rows as unknown as ShotZone[];
 }
 
+/** Every game that counts towards form (regular season, play-in, playoffs), oldest first. */
+export async function getGames(season: string, playerId: number): Promise<GameRow[]> {
+  "use cache";
+  goldCache();
+  const rows = await sql`
+    select to_char(game_date, 'YYYY-MM-DD') as game_date, matchup, wl, min::float8 as min,
+           pts::int as pts, reb::int as reb, ast::int as ast, fga::int as fga, fta::int as fta,
+           plus_minus::float8 as plus_minus
+    from gold.player_game_form where season = ${season} and player_id = ${playerId}
+    order by game_date, game_id`;
+  return rows as unknown as GameRow[];
+}
+
 export async function getImpact(season: string): Promise<ImpactRow[]> {
   "use cache";
   goldCache();
@@ -102,4 +117,28 @@ export async function getImpact(season: string): Promise<ImpactRow[]> {
     where season = ${season}
     order by true_impact desc nulls last, player_name`;
   return rows as unknown as ImpactRow[];
+}
+
+/** All qualified players of a season with every metric in lib/metrics.ts. Shots taken come from the shot zones. */
+export async function getSeasonStats(season: string): Promise<SeasonStats[]> {
+  "use cache";
+  goldCache();
+  const rows = await sql`
+    select p.player_id::int as player_id, p.player_name, p.team_abbreviation, a.archetype,
+           p.gp::float8 as gp, p.mpg::float8 as mpg, p.min_total::float8 as min_total, p.poss::float8 as poss,
+           p.pts_pg::float8 as pts_pg, p.reb_pg::float8 as reb_pg, p.ast_pg::float8 as ast_pg, p.pts_per100::float8 as pts_per100,
+           p.stl_per100::float8 as stl_per100, p.blk_per100::float8 as blk_per100, p.tov_per100::float8 as tov_per100, p.usg_pct::float8 as usg_pct,
+           p.ts_pct::float8 as ts_pct, p.efg_pct::float8 as efg_pct, p.fg3_pct::float8 as fg3_pct, p.ft_pct::float8 as ft_pct,
+           p.three_pt_rate::float8 as three_pt_rate, p.ft_rate::float8 as ft_rate, p.ast_pct::float8 as ast_pct, p.oreb_pct::float8 as oreb_pct,
+           p.dreb_pct::float8 as dreb_pct, p.net_rating::float8 as net_rating,
+           coalesce(z.fga, 0)::float8 as fga,
+           i.true_impact::float8 as true_impact, i.apm_off::float8 as apm_off, i.apm_def::float8 as apm_def
+    from gold.player_season_profile p
+    left join gold.player_archetypes a using (player_season_key)
+    left join gold.player_true_impact i using (player_season_key)
+    left join (select player_id, sum(fga) as fga from gold.player_shot_zones where season = ${season} group by player_id) z
+           on z.player_id = p.player_id
+    where p.season = ${season} and p.is_qualified
+    order by p.player_name`;
+  return rows as unknown as SeasonStats[];
 }

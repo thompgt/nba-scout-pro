@@ -16,8 +16,7 @@ Each numbered item is one pull request. Requirement IDs (DB-1, P1, ...) refer to
 
 ## Phase 1: Foundations
 
-**Status, 31 December 2026:** all seven items are built. Migrating Neon is the one step left: a copy of the live database
-migrated in 13 seconds and then took a full publish.
+**Status, 31 December 2026:** all seven items are built, and the live Neon database is migrated and republished.
 
 1. **Baseline:** commit `pbp.py` with tests and a CLI command. Add ruff, ESLint and type checks to CI.
 2. **Form fix:** filter game types, and add a dbt test that every form row has a player-season.
@@ -30,6 +29,17 @@ migrated in 13 seconds and then took a full publish.
 6. **Web fixes (P3, P4):** show missing percentiles as missing, and clear the cache after a publish.
 7. **Docker `core`:** the `pg` driver, sample data, and pipeline and web images. The API joins in phase 2.
    Host ports must be configurable; 3000-3002, 3004, 5432 and 5433 are already used on the development machine.
+
+## Built early
+
+On 31 December 2026 four features were built in the web app, reading `gold` directly, ahead of their phases:
+
+| Feature | Planned in | What the phase still adds |
+|---|---|---|
+| Recent form chart | 2 | The API endpoint |
+| Similar players | 2 | The API endpoint. Move the calculation there so the agent can use it |
+| Metrics explorer | 5 | Cube, player-game and shot-zone metrics, and the agent tool. `web/src/lib/metrics.ts` holds the definitions to move |
+| New comparison report (P5, AG-6) | 3 | The shared agent tools and tracing. It already checks that each number exists in the data, but not that it is used correctly |
 
 ## Later phases
 

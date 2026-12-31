@@ -26,4 +26,12 @@ export const ordinal = (n: number | null | undefined) => {
   const s = ["th", "st", "nd", "rd"], v = n % 100;
   return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
 };
-export const signed = (v: number | null | undefined, d = 1) => (v == null ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(d)}`);
+export const signed = (v: number | null | undefined, d = 1) => {
+  if (v == null) return "–";
+  const text = v.toFixed(d);
+  return Number(text) === 0 ? text.replace("-", "") : `${v > 0 ? "+" : ""}${text}`; // never "-0.0"
+};
+
+/** A gap inside its own margin of error is noise, so nobody should be named the better player (treats the two errors as independent). */
+export const impactGapIsNoise = (a: ImpactRow, b: ImpactRow) =>
+  Math.abs((a.true_impact ?? 0) - (b.true_impact ?? 0)) < 1.645 * Math.hypot(a.true_impact_se ?? 0, b.true_impact_se ?? 0);

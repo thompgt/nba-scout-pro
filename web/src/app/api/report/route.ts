@@ -40,7 +40,7 @@ export async function POST(request: Request) {
 
   try {
     const { season, a, b } = parsed.data;
-    return Response.json({ report: await generateReport(season, a, b) });
+    return Response.json(await generateReport(season, a, b));
   } catch (e) {
     if (e instanceof ReportError) return error(e.message, e.status);
     console.error("report generation failed", e instanceof Error ? e.message : e);
