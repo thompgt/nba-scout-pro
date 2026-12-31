@@ -33,7 +33,7 @@ export default function ExploreControls({ state, seasons, teams, archetypes }: {
 
   return (
     <div className={`space-y-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 ${pending ? "opacity-60" : ""}`} aria-busy={pending}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <label className={labelClass}>
           Season
           <select className={field} value={state.season} onChange={(e) => go({ season: e.target.value })}>
@@ -62,7 +62,7 @@ export default function ExploreControls({ state, seasons, teams, archetypes }: {
           </select>
         </label>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.4fr_1.4fr_2.6fr]">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1fr_1.4fr_1.4fr_2.6fr]">
         <label className={labelClass}>
           Team
           <select className={field} value={state.team ?? ""} onChange={(e) => go({ team: e.target.value || undefined })}>
@@ -85,7 +85,7 @@ export default function ExploreControls({ state, seasons, teams, archetypes }: {
             ))}
           </select>
         </label>
-        <fieldset className={labelClass}>
+        <fieldset className={`${labelClass} col-span-2 lg:col-span-1`}>
           <legend className="mb-1">Only players with</legend>
           <div className="grid grid-cols-[1fr_4.5rem_4.5rem] gap-1.5">
             <select aria-label="Filter metric" className={field} value={state.fm ?? ""}

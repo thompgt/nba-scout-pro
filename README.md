@@ -14,12 +14,12 @@ An end-to-end NBA Player Analytics & Comparison application.
 ## Features
 - **Data Engineering:** Automated extraction of live player statistics and shot telemetry using the `nba_api`, with ingestion into a cloud-hosted Neon PostgreSQL database.
 - **Machine Learning Engine:** Calculates league-wide percentiles and performs Principal Component Analysis (PCA) with K-Means clustering to map players into distinct NBA archetypes, plus a PyTorch autoencoder that describes each player as a blend of those archetypes.
-- **AI Executive Analyst:** Integrates with Google Gemini to generate comprehensive, context-aware scouting reports comparing two selected players.
-- **Web App (Next.js + Tailwind):** [`web/`](web/README.md) has a fast, cached comparison dashboard (team-filtered, searchable player picker, percentile radar, box score, SVG shot charts, archetype map, AI report) and an **Estimated Impact** tab (each player's effect on team margin, adjusted for teammates and opponents) served from the Neon gold schema.
+- **AI Executive Analyst:** Integrates with Google Gemini to generate six-part scouting reports comparing two players from their profile, style, shot zones, impact and recent form. Every number is checked against the data.
+- **Web App (Next.js + Tailwind):** [`web/`](web/README.md) has a fast, cached comparison dashboard (team-filtered, searchable player picker, percentile radar, box score, recent form, similar players, SVG shot charts, archetype map, AI report), an **Estimated Impact** tab (each player's effect on team margin, adjusted for teammates and opponents) and an **Explorer** tab (rank and filter players by 22 metrics, or compare teams and archetypes), served from the Neon gold schema.
 - **Legacy Dashboard:** the original Streamlit UI (`app.py`), also switched to read the gold tables.
 
 ## Roadmap
-Planned upgrades (API, scouting agent, what-if archetypes, metrics explorer, lineup data) are described in the [platform upgrade PRD](docs/PRD.md), with the build order in the [development plan](docs/PLAN.md). Phase 1 (database, publishing and Docker) is built; the features themselves are not yet.
+Planned upgrades (API, scouting agent, what-if archetypes, lineup data) are described in the [platform upgrade PRD](docs/PRD.md), with the build order in the [development plan](docs/PLAN.md). Phase 1 (database, publishing and Docker) is built, along with early versions of the form chart, similar players, explorer and new comparison report that read Neon directly.
 
 ## Visualizations
 

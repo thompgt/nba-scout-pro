@@ -15,7 +15,7 @@ const TABS = [
 export default function Nav() {
   const path = usePathname();
   return (
-    <nav aria-label="Sections" className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60 p-1 text-sm">
+    <nav aria-label="Sections" className="flex max-w-full gap-1 overflow-x-auto [scrollbar-width:none] rounded-xl border border-slate-800 bg-slate-900/60 p-1 text-sm">
       {TABS.map((t) => {
         const active = t.href === "/" ? path === "/" : path.startsWith(t.href);
         return (
