@@ -14,7 +14,7 @@ test("a player with no percentiles is not ranked, rather than ranked 0", () => {
   for (const percentiles of [null, all(null)]) {
     const text = describe({ ...profile, percentiles });
     assert.match(text, /percentiles \(0-100\): not ranked/);
-    assert.match(text, /TS% n\/a, USG% 10\.0, net rating n\/a/);
+    assert.match(text, /True shooting n\/a, usage 10\.0%, net rating n\/a/);
   }
 });
 

@@ -3,7 +3,8 @@ import { formSummary, WINDOW, type GameRow } from "./form.ts";
 import { impactGapIsNoise, ordinal, signed } from "./impact.ts";
 import { PERCENTILE_LABELS, type ArchetypeWeight, type ImpactRow, type Profile, type ShotZone } from "./types.ts";
 
-const pct = (v: number | null) => (v == null ? "n/a" : (v * 100).toFixed(1));
+const pct = (v: number | null) => (v == null ? "n/a" : `${(v * 100).toFixed(1)}%`);
+const one = (v: number) => v.toFixed(1);
 
 /** What the page shows about a player beyond the season line. */
 export type Evidence = { impact?: ImpactRow; mix: ArchetypeWeight[]; zones: ShotZone[]; games: GameRow[] };
@@ -17,11 +18,13 @@ function describeImpact(r: ImpactRow | undefined): string {
     ` Raw plus-minus per game ${signed(r.plus_minus_pg)} (${ordinal(r.pctl?.plus_minus_pg)} percentile)`;
 }
 
+const unit = (key: string) => (key === "ts" ? "%" : "");
+
 function describeForm(games: GameRow[]): string {
   const form = formSummary(games);
   if (!form) return "- Recent form: too few games to judge";
   const parts = form.filter((m) => m.recent != null && m.season != null)
-    .map((m) => `${m.label} ${m.recent!.toFixed(1)} vs ${m.season!.toFixed(1)}`);
+    .map((m) => `${m.label.replace("%", "")} ${one(m.recent!)}${unit(m.key)} vs ${one(m.season!)}${unit(m.key)}`);
   return `- Last ${WINDOW} games vs all ${games.length} games (playoffs included): ${parts.join(", ")}`;
 }
 
@@ -34,14 +37,14 @@ export function describe(p: Profile, e?: Evidence): string {
     : ranks.map((r) => `${r.label} ${r.rank == null ? "n/a" : Math.round(r.rank)}`).join(", ");
   const lines = [
     `### ${p.player_name} (${p.team_abbreviation}, ${p.archetype ?? "unclassified"})`,
-    `- ${p.gp} GP, ${p.mpg.toFixed(1)} MPG; ${p.pts_pg} PTS, ${p.reb_pg} REB, ${p.ast_pg} AST, ${p.stl_pg} STL, ${p.blk_pg} BLK per game`,
-    `- TS% ${pct(p.ts_pct)}, USG% ${pct(p.usg_pct)}, net rating ${p.net_rating ?? "n/a"}`,
+    `- ${p.gp} GP, ${p.mpg.toFixed(1)} MPG; ${one(p.pts_pg)} PTS, ${one(p.reb_pg)} REB, ${one(p.ast_pg)} AST, ${one(p.stl_pg)} STL, ${one(p.blk_pg)} BLK per game`,
+    `- True shooting ${pct(p.ts_pct)}, usage ${pct(p.usg_pct)}, net rating ${p.net_rating ?? "n/a"}`,
     `- League percentiles (0-100): ${pctl}`,
   ];
   if (!e) return lines.join("\n");
   const mix = e.mix.filter((m) => m.weight >= 0.05).map((m) => `${m.archetype} ${Math.round(m.weight * 100)}%`);
   const zones = e.zones.filter((z) => z.shot_zone_basic !== "Backcourt" && z.fga_share >= 0.02)
-    .map((z) => `${z.shot_zone_basic} ${pct(z.fga_share)}% of shots, made ${pct(z.fg_pct)}%${z.fga < 50 ? ` (only ${z.fga} shots)` : ""}`);
+    .map((z) => `${z.shot_zone_basic} ${pct(z.fga_share)} of shots, made ${pct(z.fg_pct)}${z.fga < 50 ? ` (only ${z.fga} shots)` : ""}`);
   return [
     ...lines,
     `- Style blend: ${mix.join(", ") || "not available"}`,
