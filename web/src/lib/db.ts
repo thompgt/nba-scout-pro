@@ -1,26 +1,30 @@
 import "server-only";
-import { neon } from "@neondatabase/serverless";
+import { Pool } from "pg";
+import { connectionConfig } from "./db-config";
 
 /**
- * Read-only access to the Neon `gold` schema built by the Python pipeline.
+ * Read-only access to the `gold` schema built by the Python pipeline, on Neon or any other Postgres.
  * Use the least-privilege `nba_app` role (see ../sql/neon_roles.sql) for NEON_DATABASE_URL.
  * All queries are tagged templates, so values are always sent as bind parameters.
  */
-function connectionString(): string {
-  const raw = process.env.NEON_DATABASE_URL;
-  if (!raw) throw new Error("NEON_DATABASE_URL is not set");
-  const url = new URL(raw);
-  if (!["postgres:", "postgresql:"].includes(url.protocol)) throw new Error("NEON_DATABASE_URL must be a postgres URL");
-  if (!["require", "verify-ca", "verify-full"].includes(url.searchParams.get("sslmode") ?? "")) {
-    url.searchParams.set("sslmode", "require");
+let pool: Pool | undefined;
+
+function getPool(): Pool {
+  if (!pool) {
+    pool = new Pool({
+      ...connectionConfig(process.env.NEON_DATABASE_URL),
+      max: 5, // gold is cached, so few queries run at once, and each server instance has its own pool
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 10_000,
+    });
+    // An idle connection the server closes (Neon suspends when unused) must not crash the process
+    pool.on("error", (e) => console.error("idle database connection lost:", e.message));
   }
-  return url.toString();
+  return pool;
 }
 
-let client: ReturnType<typeof neon> | undefined;
-
-/** Lazily created so builds and tests don't need database credentials. */
-export function sql(strings: TemplateStringsArray, ...values: unknown[]) {
-  client ??= neon(connectionString());
-  return client(strings, ...values) as Promise<Record<string, unknown>[]>;
+/** The pool is created on first use so builds and tests don't need database credentials. */
+export async function sql(strings: TemplateStringsArray, ...values: unknown[]): Promise<Record<string, unknown>[]> {
+  const text = strings.reduce((query, part, i) => `${query}$${i}${part}`);
+  return (await getPool().query(text, values)).rows;
 }
