@@ -17,3 +17,7 @@ test("invented numbers are listed once", () => {
 test("basketball terms, seasons and small counts are not statistics", () => {
   assert.deepEqual(unsupportedNumbers("In 2026-27 a 3-and-D wing, good 1-on-1, a 7-foot 5-man in the top 5.", data), []);
 });
+
+test("numbers written as words cannot slip past the check", () => {
+  assert.deepEqual(unsupportedNumbers("A ninety-four percentile rate and one hundred for scoring over ten games.", data), ["ninety-four", "one hundred"]);
+});

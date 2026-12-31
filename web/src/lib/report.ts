@@ -115,7 +115,7 @@ The kind of lineup and role where each player helps most.
 
 Rules:
 - Say what the numbers mean on the court, then back it with the one or two that matter most. Never more than two numbers per player in a section.
-- Copy numbers exactly as written in the data, with a % sign where it has one. Do not calculate new numbers, such as differences, and do not add facts from memory.
+- Copy numbers exactly as written in the data, in digits and never as words, with a % sign where it has one. Do not calculate new numbers, such as differences, and do not add facts from memory.
 - Estimated impact is an estimate with a range. If the comparison says it is too close to call, say so and do not name a leader.
 - Recent form covers few games, so call it a sign and not a trend. If something is not available, say so briefly.
 - If a player has too few games to be ranked, say that player cannot be judged yet, not that the other is better.
