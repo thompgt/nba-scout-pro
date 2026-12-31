@@ -1,4 +1,5 @@
-import { getArchetypeMap, getArchetypeMix, getGames, getImpact, getPlayers, getProfile, getSeasons, getShotBins, getShotZones } from "@/lib/data";
+import { getArchetypeMap, getArchetypeMix, getGames, getImpact, getPlayers, getProfile, getSeasons, getSeasonStats, getShotBins, getShotZones } from "@/lib/data";
+import { similarPlayers } from "@/lib/similar";
 import { searchSchema } from "@/lib/validation";
 import ArchetypeMap from "./ArchetypeMap";
 import ArchetypeMix from "./ArchetypeMix";
@@ -11,6 +12,7 @@ import PercentileRadar from "./PercentileRadar";
 import PlayerCard from "./PlayerCard";
 import ScoutingReport from "./ScoutingReport";
 import ShotChart from "./ShotChart";
+import SimilarPlayers from "./SimilarPlayers";
 import StatBars from "./StatBars";
 
 const DEFAULT_A = 2544; // LeBron James
@@ -40,7 +42,7 @@ export default async function Dashboard({ searchParams }: { searchParams: PagePr
   const bId = pick(query.b, [DEFAULT_B, DEFAULT_A], aId);
   if (!aId || !bId) return <Card title="Not enough qualified players in this season yet" />;
 
-  const [a, b, map, binsA, binsB, zonesA, zonesB, impactRaw, mixA, mixB, gamesA, gamesB] = await Promise.all([
+  const [a, b, map, binsA, binsB, zonesA, zonesB, impactRaw, mixA, mixB, gamesA, gamesB, stats] = await Promise.all([
     getProfile(season, aId),
     getProfile(season, bId),
     getArchetypeMap(season),
@@ -53,6 +55,7 @@ export default async function Dashboard({ searchParams }: { searchParams: PagePr
     getArchetypeMix(season, bId),
     getGames(season, aId),
     getGames(season, bId),
+    getSeasonStats(season),
   ]);
   const impact = enrichImpact(impactRaw);
   const impactA = impact.find((r) => r.player_id === aId);
@@ -98,6 +101,10 @@ export default async function Dashboard({ searchParams }: { searchParams: PagePr
           <ShotChart bins={binsB} zones={zonesB} />
         </Card>
       </div>
+
+      <Card title="Similar players" subtitle={`Closest playing styles in ${season}. Choose one to compare.`}>
+        <SimilarPlayers a={a} b={b} matchesA={similarPlayers(stats, aId)} matchesB={similarPlayers(stats, bId)} season={season} />
+      </Card>
 
       <Card title="League landscape" subtitle="K-Means archetypes on per-100 and rate stats, projected with PCA">
         <ArchetypeMap points={map} a={aId} b={bId} />
