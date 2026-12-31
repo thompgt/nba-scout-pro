@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ordinal, signed } from "@/lib/impact";
+import { impactGapIsNoise, ordinal, signed } from "@/lib/impact";
 import type { ImpactRow } from "@/lib/types";
 import ImpactPercentiles from "./ImpactPercentiles";
 
@@ -11,9 +11,7 @@ export default function ImpactHeadToHead({ a, b, season }: { a?: ImpactRow; b?: 
   const series = [a && { row: a, color: A }, b && { row: b, color: B }].filter((s): s is { row: ImpactRow; color: string } => !!s);
   const verdict = a?.true_impact != null && b?.true_impact != null && a.true_impact !== b.true_impact
     ? (a.true_impact > b.true_impact ? a : b) : null;
-  // a gap inside its own margin of error is noise, so do not name a winner (treats the two errors as independent)
-  const close = verdict != null &&
-    Math.abs(a!.true_impact! - b!.true_impact!) < 1.645 * Math.hypot(a!.true_impact_se ?? 0, b!.true_impact_se ?? 0);
+  const close = verdict != null && impactGapIsNoise(a!, b!);
   const flipped = !close && a && b && a.plus_minus_pg != null && b.plus_minus_pg != null && a.true_impact != null && b.true_impact != null &&
     Math.sign(a.plus_minus_pg - b.plus_minus_pg) !== Math.sign(a.true_impact - b.true_impact);
   return (
