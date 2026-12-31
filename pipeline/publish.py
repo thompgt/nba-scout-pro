@@ -29,7 +29,7 @@ from sqlalchemy.engine import URL
 
 from .build import Manifest, publishable_manifest
 from .config import Settings
-from .db import LOCAL_HOSTS, postgres_url
+from .db import is_local, postgres_url
 from .gold import GOLD_TABLES
 
 log = logging.getLogger(__name__)
@@ -128,8 +128,8 @@ def refresh_web() -> None:
         return
     try:
         url = urlsplit(base)
-        # Plain http would expose the secret, except on this machine or between containers (names without a dot)
-        if url.scheme != "https" and url.hostname not in LOCAL_HOSTS and "." in (url.hostname or "."):
+        # Plain http would expose the secret, except on this machine or between containers
+        if url.scheme != "https" and not is_local(url.hostname):
             raise ValueError("NBA_WEB_URL must be https")
         response = requests.post(f"{base.rstrip('/')}/api/revalidate", timeout=15, allow_redirects=False,
                                  headers={"Authorization": f"Bearer {secret}"})
