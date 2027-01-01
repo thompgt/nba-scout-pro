@@ -20,7 +20,8 @@ PROFILE_COLUMNS = {
     "pts_pg": "pts", "reb_pg": "reb", "ast_pg": "ast", "stl_pg": "stl", "blk_pg": "blk",
     "pts_per100": "pts_per100", "stl_per100": "stl_per100", "blk_per100": "blk_per100",
     "ts_pct": "ts_pct", "ast_pct": "ast_pct", "usg_pct": "usg_pct",
-    "oreb_pct": "oreb_pct", "dreb_pct": "dreb_pct", "net_rating": "net_rating", "image_url": "image_url",
+    "oreb_pct": "oreb_pct", "dreb_pct": "dreb_pct", "three_pt_rate": "three_pt_rate",
+    "net_rating": "net_rating", "image_url": "image_url",
 }
 PERCENTILE_LABELS = {
     "pts_per100_pctl": "Scoring Volume", "ts_pct_pctl": "TS%", "ast_pct_pctl": "AST%", "usg_pct_pctl": "USG%",
@@ -68,5 +69,6 @@ def load_season(season: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     return stats, pct
 
 
-# Same order the archetype heuristics in ml_engine expect: pts, ts, ast, usg, oreb, dreb, stl, blk
-CLUSTER_FEATURES = ("pts_per100", "ts_pct", "ast_pct", "usg_pct", "oreb_pct", "dreb_pct", "stl_per100", "blk_per100")
+# Same order the archetype heuristics in ml_engine expect: pts, ts, ast, usg, oreb, dreb, stl, blk, then three-point rate
+CLUSTER_FEATURES = ("pts_per100", "ts_pct", "ast_pct", "usg_pct", "oreb_pct", "dreb_pct", "stl_per100", "blk_per100",
+                    "three_pt_rate")

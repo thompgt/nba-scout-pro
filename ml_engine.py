@@ -38,6 +38,7 @@ def run_clustering_pipeline(df, n_clusters=8, features=DEFAULT_FEATURES):
     """Applies scaling, K-Means clustering, and PCA for visualization.
 
     `features` must keep the order pts, ts, ast, usg, oreb, dreb, stl, blk: the archetype rules below index by position.
+    "3-and-D Wing" also needs `three_pt_rate` in `features`; without it nobody gets that label.
     """
     X = df[list(features)]
     
@@ -53,6 +54,7 @@ def run_clustering_pipeline(df, n_clusters=8, features=DEFAULT_FEATURES):
     # This is a heuristic mapping based on typical NBA archetypes
     centers = kmeans.cluster_centers_
     # Centers are scaled. Let's look at which features are high for each center.
+    three = list(features).index('three_pt_rate') if 'three_pt_rate' in features else None
     labels = []
     for i in range(n_clusters):
         center = centers[i]
@@ -69,7 +71,7 @@ def run_clustering_pipeline(df, n_clusters=8, features=DEFAULT_FEATURES):
             labels.append("Pure Scorer")
         elif center[5] > 0.8:
             labels.append("Glass Cleaner")
-        elif center[6] > 0.5 and center[0] > 0:
+        elif center[6] > 0.5 and center[0] > 0 and three is not None and center[three] > 0:
             labels.append("3-and-D Wing")
         else:
             labels.append("Rotation Piece")

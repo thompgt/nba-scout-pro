@@ -2,7 +2,7 @@ import { METRICS, type MetricKey, type SeasonStats } from "./metrics.ts";
 
 /** What "style" means here: how a player is used, not how well he does it, so shooting efficiency is left out.
  *  Chosen by a check on 2025-26 and 2026-27: with these nine, a player's own other season is among his five closest
- *  matches 54% of the time, against 40% for the eight stats the archetypes use. */
+ *  matches 54% of the time, against 45% for the nine stats the archetypes use. */
 export const STYLE = ["pts_per100", "usg_pct", "ast_pct", "three_pt_rate", "ft_rate", "oreb_pct", "dreb_pct",
   "stl_per100", "blk_per100"] as const satisfies readonly MetricKey[];
 

@@ -107,6 +107,80 @@ def test_weak_fit_cluster_gets_role_label_not_a_wrong_archetype():
     assert names[1] == "Rotation Big"
 
 
+@pytest.mark.parametrize("threes, expected", [(1.0, True), (-1.5, False)])
+def test_three_and_d_needs_three_point_shooting(threes, expected):
+    import numpy as np
+
+    from pipeline.archetypes import FEATURES, name_clusters
+
+    def center(**z):
+        return [z.get(f.split("_")[0], 0.0) for f in FEATURES]
+
+    # the same efficient, low-usage ball hawks; only how many threes they take differs
+    thieves = center(stl=2.0, ts=1.0, usg=-0.5, ast=-0.3, three=threes)
+    assert (name_clusters(np.array([thieves, center(ast=2.0, usg=2.0, pts=1.0)]))[0] == "3-and-D Wing") == expected
+    # an extreme steal rate does not make up for it, and neither does shooting for no steals
+    assert name_clusters(np.array([center(stl=6.0, ts=2.0, three=-0.1)])) != ["3-and-D Wing"]
+    assert name_clusters(np.array([center(stl=-0.5, ts=1.0, usg=-1.0, three=2.0)])) != ["3-and-D Wing"]
+
+
+def test_every_archetype_vector_covers_every_feature():
+    from pipeline.archetypes import ARCHETYPE_WEIGHTS, FEATURES, ROLE_LABELS
+
+    assert {len(w) for w in [*ARCHETYPE_WEIGHTS.values(), *(w for _, w in ROLE_LABELS)]} == {len(FEATURES)}
+
+
+def _season(n=40):
+    import numpy as np
+
+    from pipeline.archetypes import FEATURES
+
+    df = pd.DataFrame(np.random.default_rng(0).normal(size=(n, len(FEATURES))), columns=FEATURES)
+    return df.assign(player_id=range(n), season="2023-24", player_name="x",
+                     player_season_key=[f"{i}-2023-24" for i in range(n)])
+
+
+def test_player_without_a_shot_gets_no_archetype():
+    from pipeline.archetypes import season_archetypes
+
+    df = _season()
+    df.loc[3, "three_pt_rate"] = None  # no field-goal attempts, so no rate
+    out = season_archetypes(df)
+    assert set(df.player_id) - set(out.player_id) == {3}
+    with pytest.raises(KeyError, match="three_pt_rate"):  # a profile table from before the column existed
+        season_archetypes(df.drop(columns="three_pt_rate"))
+
+
+def test_model_saved_with_other_features_is_rejected():
+    from sklearn.cluster import KMeans
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    from pipeline.archetypes import FEATURES
+
+    df = _season()
+    old = make_pipeline(StandardScaler(), KMeans(n_clusters=8, random_state=0)).fit(df[FEATURES[:-1]])
+    with pytest.raises(ValueError, match="feature names"):
+        old.predict(df[FEATURES])
+
+
+@pytest.mark.parametrize("threes, expected", [(0.6, True), (0.1, False), (None, False)])
+def test_legacy_app_three_and_d_needs_three_point_shooting(threes, expected):
+    import numpy as np
+
+    from ml_engine import run_clustering_pipeline
+
+    base = ["pts_per100", "ts_pct", "ast_pct", "usg_pct", "oreb_pct", "dreb_pct", "stl_per100", "blk_per100"]
+    n = 20
+    df = pd.DataFrame(np.random.default_rng(0).normal(0, 0.01, (2 * n, 8)), columns=base)
+    df.loc[: n - 1, ["pts_per100", "stl_per100"]] += [0.5, 5.0]  # the first half steals a lot and scores a little more
+    df["three_pt_rate"] = [threes or 0.0] * n + [0.35] * n
+    df = df.assign(player_id=range(2 * n), player_name="x")
+    features = base if threes is None else [*base, "three_pt_rate"]
+    labels = run_clustering_pipeline(df, n_clusters=2, features=features).cluster_label
+    assert (labels[0] == "3-and-D Wing") == expected
+
+
 def test_soft_archetypes_recover_blended_players():
     import numpy as np
     import pandas as pd

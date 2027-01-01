@@ -16,7 +16,8 @@ from sklearn.preprocessing import StandardScaler
 
 from . import tracking
 
-FEATURES = ["pts_per100", "ts_pct", "ast_pct", "usg_pct", "oreb_pct", "dreb_pct", "stl_per100", "blk_per100"]
+FEATURES = ["pts_per100", "ts_pct", "ast_pct", "usg_pct", "oreb_pct", "dreb_pct", "stl_per100", "blk_per100",
+            "three_pt_rate"]
 N_CLUSTERS = 8
 SEED = 42
 K_SWEEP = (4, 12)  # cluster counts scored each run as a diagnostic (MLflow metric `sweep_silhouette`)
@@ -25,23 +26,26 @@ REGISTERED_MODEL = "nba-archetypes"
 
 # How strongly each standardized feature (FEATURES order) points to an archetype. Each cluster gets the
 # archetype its center matches best, with every name used at most once, so no two clusters share a label.
-#                          pts   ts   ast   usg  oreb  dreb  stl   blk
+#                          pts   ts   ast   usg  oreb  dreb  stl   blk  3pt
 ARCHETYPE_WEIGHTS = {
-    "Offensive Engine":     [0.5, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0],
-    "Pure Scorer":          [1.0, 0.3, -0.5, 1.0, 0.0, 0.0, 0.0, 0.0],
-    "Floor General":        [0.0, 0.0, 1.5, -0.5, 0.0, 0.0, 0.0, 0.0],
-    "Rim-Running Big":      [0.0, 0.5, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0],
-    "Glass Cleaner":        [0.0, 0.0, 0.0, 0.0, 0.5, 1.5, 0.0, 0.0],
-    "Defensive Specialist": [-1.0, 0.0, 0.0, -0.5, 0.0, 0.0, 1.0, 0.5],
-    "3-and-D Wing":         [0.0, 0.5, -0.3, -0.5, 0.0, 0.0, 1.0, 0.0],
+    "Offensive Engine":     [0.5, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "Pure Scorer":          [1.0, 0.3, -0.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "Floor General":        [0.0, 0.0, 1.5, -0.5, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "Rim-Running Big":      [0.0, 0.5, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, -0.5],
+    "Glass Cleaner":        [0.0, 0.0, 0.0, 0.0, 0.5, 1.5, 0.0, 0.0, 0.0],
+    "Defensive Specialist": [-1.0, 0.0, 0.0, -0.5, 0.0, 0.0, 1.0, 0.5, 0.0],
+    "3-and-D Wing":         [0.0, 0.5, -0.3, -0.5, 0.0, 0.0, 1.0, 0.0, 1.0],
 }
+# Features that must be above league average for the name to be given at all: weights alone would let a very high
+# steal rate make up for taking no threes.
+REQUIRED = {"3-and-D Wing": ["three_pt_rate", "stl_per100"]}
 AVERAGE_NAME = "Rotation Piece"  # the cluster where no feature stands out above league average
 AVERAGE_BONUS = 0.3
 MIN_FIT = 0.15  # below this a named archetype is not given; the cluster gets a plain role-player label
 # Fallback labels by what a weak-fit cluster leans toward: (name, feature weights in FEATURES order)
-ROLE_LABELS = [("Rotation Big", [0, 0, 0, 0, 1, 1, 0, 1]),
-               ("Rotation Guard", [0, 0, 1, 0, 0, 0, 0, 0]),
-               ("Rotation Wing", [0.5, 0.5, 0, 0, 0, 0, 0.5, 0])]
+ROLE_LABELS = [("Rotation Big", [0, 0, 0, 0, 1, 1, 0, 1, 0]),
+               ("Rotation Guard", [0, 0, 1, 0, 0, 0, 0, 0, 0]),
+               ("Rotation Wing", [0.5, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5])]
 _UNFIT = -10.0
 
 
@@ -69,6 +73,9 @@ def name_clusters(centers: np.ndarray) -> list[str]:
     # A named archetype needs positive evidence; a cluster with nothing above average fits the generic name best.
     fit = np.column_stack([centers @ W.T, AVERAGE_BONUS - np.clip(centers, 0, None).mean(axis=1)])
     fit = np.where(fit < MIN_FIT, _UNFIT, fit)
+    for name, needs in REQUIRED.items():
+        lacking = (centers[:, [FEATURES.index(f) for f in needs]] <= 0).any(axis=1)
+        fit[lacking, names.index(name)] = _UNFIT
     score = np.column_stack([fit, np.zeros((k, k))])  # one fallback slot per cluster, just under MIN_FIT
     rows, cols = linear_sum_assignment(score, maximize=True)
     out = [""] * k
