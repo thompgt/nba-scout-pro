@@ -1,7 +1,7 @@
 """Soft archetypes (PyTorch): each player's style as a mix of the season's archetypes, e.g. 60% Floor General,
 30% Pure Scorer, instead of the single hard K-Means label.
 
-A small autoencoder per season. The encoder (8 standardized features -> 16 -> K) outputs mixing weights
+A small autoencoder per season. The encoder (9 standardized features -> 16 -> K) outputs mixing weights
 through a softmax; the decoder is a matrix of K archetype profiles, so a player is reconstructed as a
 weighted blend of archetypes:  x_hat = softmax(encoder(x)) @ Z.
 

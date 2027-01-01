@@ -2,6 +2,7 @@
 
 import pandas as pd
 
+from pipeline.archetypes import FEATURES
 from pipeline.bronze import write_bronze
 from pipeline.build import publishable_manifest
 from pipeline.catalog import get_catalog
@@ -76,6 +77,8 @@ def test_gold_run_is_tracked_in_mlflow(settings, raw_frames, monkeypatch):
     sweep = mlflow.MlflowClient().get_metric_history(arch.info.run_id, "sweep_silhouette")
     assert [m.step for m in sweep] == list(range(4, 13))
     assert mlflow.MlflowClient().search_model_versions("name = 'nba-archetypes'")
+    signature = mlflow.models.get_model_info("models:/nba-archetypes/1").signature
+    assert signature.inputs.input_names() == arch.data.params["features"].split(",") == FEATURES
 
 
 def test_tracking_can_be_disabled(settings, raw_frames, monkeypatch):

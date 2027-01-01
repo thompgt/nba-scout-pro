@@ -193,7 +193,7 @@ It replaces MinIO, whose community repository was archived in April 2026.
 
 - **ML-1** Save the whole soft-archetype model in MLflow: scaler, encoder, archetype profiles and names. Today only the scaler and K-Means are registered; the PyTorch encoder is discarded.
 - **ML-2** Import the approved version for each season into BentoML and return its version with every result.
-- **ML-3** Accept the eight existing inputs: scoring, true shooting, assist, usage, offensive and defensive rebounding, steals and blocks. Limit each to the range seen that season.
+- **ML-3** Accept the nine existing inputs: scoring, true shooting, assist, usage, offensive and defensive rebounding, steals, blocks and three-point rate. Limit each to the range seen that season.
 - **ML-4** Describe the result as a change in **style**, not a performance forecast. Raising usage in real life would change other stats too.
 
 **Done when:** unchanged inputs reproduce the published mix within rounding, and 95% of local requests finish within 200 ms.
