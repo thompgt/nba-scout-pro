@@ -1,6 +1,8 @@
 # NBA Scout Pro 🏀
 
-An end-to-end NBA Player Analytics & Comparison application. 
+## About
+
+An end-to-end NBA analytics app for comparing players by shot charts, playing-style archetypes and impact ratings, from the data pipeline to a Next.js web app.
 
 ## Tech Stack
 
