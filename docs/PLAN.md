@@ -53,6 +53,8 @@ On 31 December 2026 four features were built in the web app, reading `gold` dire
 
 - **Phase 3:** write the evaluation questions first so they aren't shaped by the agent. With only 30 questions the
   85% and 90% targets are rough, so aim for 60 or more.
+- **Phase 4:** the publish hold is built for data quality (`pipeline/quality.py`). Limits on the models (MO-6) still
+  need the values of several real builds.
 - **Phase 4:** MLflow stores model files under local Windows paths, which containers can't read. Fix that before BentoML.
 - **Phase 6:** the held-out comparison already exists (`python -m pipeline evaluate`); add the lineup model to it. Build the DuckDB version before Spark, so there is a trusted answer to compare against. SeaweedFS goes
   last because nothing else needs it.
