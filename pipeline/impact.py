@@ -13,7 +13,8 @@ B. Network adjusted plus-minus (the primary estimate)
    (random-overlap approximation; it sums to the 4 other teammates on court). This gives ~10 equations per
    team-game instead of 1. All ~550 coefficients are solved together by ridge regression (weighted by minutes),
    shrunk toward a box-score prior (a second-stage regression of first-pass coefficients on per-48 box stats),
-   with the penalty chosen by game-grouped cross-validation. b_i = team margin per 48 minutes he is on court.
+   with the penalty chosen by game-grouped cross-validation. Each training fold learns its own prior, so the
+   prior never sees the games being scored. b_i = team margin per 48 minutes he is on court.
    Offense/defense: the same network on team points scored and allowed (game-level only, so rough), then
    reconciled so offense + defense = the net estimate.
 
@@ -39,13 +40,14 @@ True impact = B. C and D are noisy per-player cross-checks (~80 games each); agr
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 import duckdb
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from scipy import sparse
-from sklearn.linear_model import LogisticRegression, RidgeCV
+from sklearn.linear_model import LogisticRegression, Ridge, RidgeCV
 from sklearn.model_selection import GroupKFold, KFold
 from sklearn.preprocessing import StandardScaler
 
@@ -60,6 +62,7 @@ LAMBDAS = (1.0, 2.5, 5.0, 10.0, 20.0, 40.0, 80.0, 160.0)
 ROTATION_MIN, MIN_ON, MIN_OFF = 15.0, 10, 5
 MAX_MATES = 8
 MIN_GAMES = 50  # the network needs enough games for cross-validation and identification
+CV_FOLDS = 5
 N_BOOT, DML_FOLDS, DML_REPEATS = 200, 5, 3
 Z90 = 1.645
 SEED = 42
@@ -148,30 +151,37 @@ def _design(logs: pd.DataFrame, tg: pd.DataFrame, idx: dict[int, int]):
     return X, np.asarray(y, float), np.asarray(w, float), np.asarray(groups)
 
 
-def _ridge(X, y, w, lam: float, prior: np.ndarray) -> np.ndarray:
-    """argmin sum w (y - Xb)^2 + lam ||b - prior||^2 (home-court column unpenalized). Dense normal equations:
-    ~560 unknowns, so this is instant."""
+def _normal_equations(X, y, w) -> tuple[np.ndarray, np.ndarray]:
+    """X'WX and X'Wy: all a ridge fit needs, so one pass over the rows serves every penalty."""
     Xw = X.multiply(w[:, None]).tocsr()
-    A = (X.T @ Xw).toarray()
-    pen = np.full(A.shape[0], lam)
+    return (X.T @ Xw).toarray(), Xw.T @ y
+
+
+def _solve(A: np.ndarray, c: np.ndarray, lam: float, prior: np.ndarray) -> np.ndarray:
+    """argmin sum w (y - Xb)^2 + lam ||b - prior||^2 (home-court column unpenalized). Dense: ~560 unknowns,
+    so this is instant."""
+    pen = np.full(len(c), lam)
     pen[-1] = 1e-6
-    rhs = Xw.T @ (y - X @ prior)
-    return prior + np.linalg.solve(A + np.diag(pen), rhs)
+    return np.linalg.solve(A + np.diag(pen), c + pen * prior)
 
 
-def _choose_lambda(X, y, w, groups, prior) -> float:
+def _ridge(X, y, w, lam: float, prior: np.ndarray) -> np.ndarray:
+    return _solve(*_normal_equations(X, y, w), lam, prior)
+
+
+def _choose_lambda(X, y, w, groups, prior_from: Callable[[np.ndarray], np.ndarray]) -> float:
     """Game-grouped CV over all equations (weighted). Scoring only final margins would favour heavy shrinkage:
-    a team's margin cannot tell its players apart, the player equations can."""
-    best, best_err = LAMBDAS[0], np.inf
-    folds = list(GroupKFold(5).split(X, y, groups))
-    for lam in LAMBDAS:
-        err = 0.0
-        for tr, te in folds:
-            b = _ridge(X[tr], y[tr], w[tr], lam, prior)
-            err += float((w[te] * (y[te] - X[te] @ b) ** 2).sum())
-        if err < best_err:
-            best, best_err = lam, err
-    return best
+    a team's margin cannot tell its players apart, the player equations can.
+
+    `prior_from(rows)` builds the prior from the given training rows. A prior learned from every game has already
+    seen the games being scored, which makes shrinking toward it look better than it is."""
+    err = np.zeros(len(LAMBDAS))
+    for tr, te in GroupKFold(CV_FOLDS).split(X, y, groups):
+        prior = prior_from(tr)
+        A, c = _normal_equations(X[tr], y[tr], w[tr])
+        for i, lam in enumerate(LAMBDAS):
+            err[i] += float((w[te] * (y[te] - X[te] @ _solve(A, c, lam, prior)) ** 2).sum())
+    return LAMBDAS[int(err.argmin())]
 
 
 def box_features(logs: pd.DataFrame, players: list[int]) -> pd.DataFrame:
@@ -184,13 +194,33 @@ def box_features(logs: pd.DataFrame, players: list[int]) -> pd.DataFrame:
 
 def _box_prior(beta: np.ndarray, feats: pd.DataFrame) -> np.ndarray:
     """Second stage: regress first-pass network values on per-48 box stats (minutes-weighted), and use the
-    fitted value as each player's prior mean. Low-minute players inherit what their box line implies."""
-    from sklearn.linear_model import Ridge
+    fitted value as each player's prior mean. Low-minute players inherit what their box line implies. A player
+    with no minutes in these games (possible in a training fold) has no box line, so his prior is zero."""
+    seen = feats["min"].to_numpy() > 0
+    X = StandardScaler().fit_transform(feats.loc[seen].drop(columns="min").to_numpy())
+    prior = np.zeros(len(feats))
+    prior[seen] = Ridge(alpha=1.0).fit(X, beta[seen], sample_weight=feats.loc[seen, "min"].to_numpy()).predict(X)
+    return prior
 
-    X = feats.drop(columns="min").to_numpy()
-    wts = feats["min"].to_numpy()
-    model = Ridge(alpha=1.0).fit(StandardScaler().fit(X).transform(X), beta, sample_weight=wts)
-    return model.predict(StandardScaler().fit(X).transform(X))
+
+def _learn_prior(X, y, w, groups, logs: pd.DataFrame, players: list[int]) -> tuple[np.ndarray, float]:
+    """The box-score prior (and first-pass lambda) from these equations and the box scores of the same games."""
+    zero = np.zeros(X.shape[1])
+    lam0 = _choose_lambda(X, y, w, groups, lambda rows: zero)
+    first = _ridge(X, y, w, lam0, zero)
+    return np.append(_box_prior(first[:-1], box_features(logs, players)), 0.0), lam0
+
+
+def _fit_network(X, y, w, groups, logs: pd.DataFrame, players: list[int]):
+    """(coefficients, prior, lambda, first-pass lambda). The CV that picks lambda repeats the whole prior step
+    inside each training fold, so nothing about a scored game reaches its own prediction."""
+    def prior_from(rows):
+        games = logs[logs.game_id.isin(groups[rows])]
+        return _learn_prior(X[rows], y[rows], w[rows], groups[rows], games, players)[0]
+
+    prior, lam0 = _learn_prior(X, y, w, groups, logs, players)
+    lam = _choose_lambda(X, y, w, groups, prior_from)
+    return _ridge(X, y, w, lam, prior), prior, lam, lam0
 
 
 def network_apm(logs: pd.DataFrame, tg: pd.DataFrame, split: bool = True) -> pd.DataFrame:
@@ -198,20 +228,14 @@ def network_apm(logs: pd.DataFrame, tg: pd.DataFrame, split: bool = True) -> pd.
     players = sorted(logs.player_id.unique())
     idx = {p: i for i, p in enumerate(players)}
     X, y, w, groups = _design(logs, tg, idx)
-    zero = np.zeros(len(players) + 1)
-    lam0 = _choose_lambda(X, y, w, groups, zero)
-    first = _ridge(X, y, w, lam0, zero)
-    feats = box_features(logs, players)
-    prior = np.append(_box_prior(first[:-1], feats), 0.0)
-    lam = _choose_lambda(X, y, w, groups, prior)
-    beta = _ridge(X, y, w, lam, prior)
+    beta, prior, lam, lam0 = _fit_network(X, y, w, groups, logs, players)
     # approximate posterior SD: sigma^2 (X'WX + lam I)^-1
     Xw = X.multiply(w[:, None]).tocsr()
     A = (X.T @ Xw).toarray() + np.diag(np.append(np.full(len(players), lam), 1e-6))
     resid = y - X @ beta
     sigma2 = float((w * resid ** 2).sum() / w.sum())
     se = np.sqrt(np.clip(np.diag(np.linalg.inv(A)) * sigma2, 0, None))
-    off, deff = offense_defense(logs, tg, idx, beta[:-1], feats, lam) if split else (np.nan, np.nan)
+    off, deff = offense_defense(logs, tg, idx, beta[:-1], box_features(logs, players), lam) if split else (np.nan, np.nan)
     log.info("network APM: %d players, %d equations, lambda %.0f (first pass %.0f), home court %+.2f",
              len(players), len(y), lam, lam0, beta[-1])
     tracking.log_metrics({"network_lambda": lam, "network_lambda_first_pass": lam0, "home_court": beta[-1],

@@ -2,7 +2,9 @@
 planted effect that naive on/off misses."""
 import numpy as np
 import pandas as pd
+from sklearn.model_selection import GroupKFold
 
+from pipeline import impact
 from pipeline.impact import dml, expected_minutes, network_apm, propensity, team_games
 
 
@@ -48,6 +50,42 @@ def test_network_apm_credits_players_not_teammates():
     raw = logs.groupby("player_id").plus_minus.mean()
     assert raw[role] > raw[star]  # plus-minus is fooled by the supporting casts
     assert apm[star] > apm[role]  # the network model is not (estimates are shrunk, so compare ranks)
+
+
+def altered(logs, games):
+    """The same season with different results in `games`."""
+    out, rng = logs.copy(), np.random.default_rng(9)
+    hit = out.game_id.isin(games)
+    out.loc[hit, ["plus_minus", "pts"]] = rng.normal(0, 30, (hit.sum(), 2)).round()
+    return out
+
+
+def test_lambda_cv_never_scores_a_game_with_a_prior_that_has_seen_it(monkeypatch):
+    """Changing the results of one fold's games must leave the prior used to score that fold as it was."""
+    logs, _ = synthetic_league(n_games=60)
+    logs["pts"] = logs.pts.astype(float)
+    learned = []
+    box_prior = impact._box_prior
+    monkeypatch.setattr(impact, "_box_prior", lambda *a: learned.append(box_prior(*a)) or learned[-1])
+
+    def priors(data):
+        learned.clear()
+        network_apm(data, team_games(data), split=False)
+        return list(learned)
+
+    tg = team_games(logs)
+    X, y, _, groups = impact._design(logs, tg, {p: i for i, p in enumerate(sorted(logs.player_id.unique()))})
+    before = priors(logs)
+    for _, scored in GroupKFold(5).split(X, y, groups):
+        after = priors(altered(logs, groups[scored]))
+        assert sum(np.allclose(a, b) for a, b in zip(before, after, strict=True)) == 1
+
+
+def test_player_unseen_in_a_training_fold_gets_a_zero_prior():
+    logs, _ = synthetic_league(n_games=60)
+    players = [1, *sorted(logs.player_id.unique())]  # player 1 has no games
+    prior = impact._box_prior(np.ones(len(players)), impact.box_features(logs, players))
+    assert prior[0] == 0 and np.allclose(prior[1:], 1)
 
 
 def confounded(n=240, effect=6.0, seed=0):
