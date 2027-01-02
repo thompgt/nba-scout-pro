@@ -21,7 +21,8 @@ B. Network adjusted plus-minus (the primary estimate)
 C. Double ML with the network as controls
    Unit: team-games of his team. Treatment: his expected floor share, available x expected minutes / 48.
    Controls: the same treatment for EVERY teammate individually (who exactly was out there), the opponent's
-   available talent (sum of opponents' expected share x their network value from B), and the schedule.
+   available talent (sum of opponents' expected share x their network value from B, refitted without the
+   scored games), and the schedule.
    Partially linear model with cross-fitted ridge nuisances (5 folds x 3 repeats). Units: margin per 48.
 
 D. Propensity weighting with the network as covariates
@@ -41,6 +42,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import duckdb
 import numpy as np
@@ -48,7 +50,7 @@ import pandas as pd
 from joblib import Parallel, delayed
 from scipy import sparse
 from sklearn.linear_model import LogisticRegression, Ridge, RidgeCV
-from sklearn.model_selection import GroupKFold, KFold
+from sklearn.model_selection import GroupKFold
 from sklearn.preprocessing import StandardScaler
 
 from . import tracking
@@ -276,6 +278,40 @@ def offense_defense(logs, tg, idx, net, feats, lam) -> tuple[np.ndarray, np.ndar
 
 
 # ------------------------------------------------------------------- C and D: per-player estimators
+@dataclass(frozen=True)
+class CrossFit:
+    """One random split of the season's games into folds, with the network refitted without each fold.
+
+    Opponent talent is a control built from network values, and those are fitted to game margins. Values from the
+    full season would carry a game's own margin into the controls used to predict it."""
+    fold: pd.Series  # game_id -> fold
+    values: list[pd.Series]  # per fold: player_id -> network value from every other fold
+
+
+def cross_fit(logs: pd.DataFrame, tg: pd.DataFrame, seed: int = SEED, n_jobs: int = 1) -> list[CrossFit]:
+    """DML_REPEATS independent splits, each with DML_FOLDS network fits."""
+    players = sorted(logs.player_id.unique())
+    X, y, w, groups = _design(logs, tg, {p: i for i, p in enumerate(players)})
+    games = np.unique(logs.game_id)
+    folds = [pd.Series(np.random.default_rng(seed + r).permutation(len(games)) % DML_FOLDS, index=games)
+             for r in range(DML_REPEATS)]
+
+    def values_without(fold: pd.Series, k: int) -> pd.Series:
+        rows = np.flatnonzero(fold.reindex(groups).to_numpy() != k)
+        rest = logs[logs.game_id.map(fold) != k]
+        beta = _fit_network(X[rows], y[rows], w[rows], groups[rows], rest, players)[0]
+        return pd.Series(beta[:-1], index=players)
+
+    fits = Parallel(n_jobs=n_jobs)(delayed(values_without)(f, k) for f in folds for k in range(DML_FOLDS))
+    return [CrossFit(f, fits[r * DML_FOLDS:(r + 1) * DML_FOLDS]) for r, f in enumerate(folds)]
+
+
+def opponent_talent(games: pd.DataFrame, opp: pd.DataFrame, value: pd.Series) -> np.ndarray:
+    """Per game: the opponents' expected floor shares times their network values."""
+    total = (opp.share * opp.player_id.map(value).fillna(0)).groupby(opp.game_id).sum()
+    return games.game_id.map(total).fillna(0).to_numpy()
+
+
 def _smd(x: np.ndarray, d: np.ndarray, w: np.ndarray | None = None) -> float:
     w = np.ones(len(d)) if w is None else w
     out = 0.0
@@ -312,13 +348,19 @@ def propensity(x: np.ndarray, y: np.ndarray, d: np.ndarray, scale: float, rng: n
             "overlap_min": float(p.min()), "overlap_max": float(p.max())}
 
 
-def dml(x: np.ndarray, y: np.ndarray, t: np.ndarray, seed: int) -> dict:
-    """C: partially linear DML, y = theta * t + g(x) + e, ridge nuisances, cross-fitted and repeated."""
+def dml(y: np.ndarray, t: np.ndarray, repeats: list[list[tuple[np.ndarray, np.ndarray]]]) -> dict:
+    """C: partially linear DML, y = theta * t + g(x) + e, ridge nuisances, cross-fitted and repeated.
+
+    Each repeat is a list of folds (x, test): `test` marks the scored rows and `x` holds the controls for all rows,
+    computed without the outcomes of the scored ones."""
     thetas, variances = [], []
     alphas = np.logspace(-1, 3, 13)
-    for r in range(DML_REPEATS):
+    for folds in repeats:
         y_hat, t_hat = np.zeros(len(y)), np.zeros(len(y))
-        for tr, te in KFold(DML_FOLDS, shuffle=True, random_state=seed + r).split(x):
+        for x, te in folds:
+            if not te.any():  # a short season can leave a player with no game in some fold
+                continue
+            tr = ~te
             sc = StandardScaler().fit(x[tr])
             y_hat[te] = RidgeCV(alphas=alphas).fit(sc.transform(x[tr]), y[tr]).predict(sc.transform(x[te]))
             t_hat[te] = RidgeCV(alphas=alphas).fit(sc.transform(x[tr]), t[tr]).predict(sc.transform(x[te]))
@@ -332,9 +374,9 @@ def dml(x: np.ndarray, y: np.ndarray, t: np.ndarray, seed: int) -> dict:
     return {"dml_theta": theta, "dml_se": se, "dml_lo": theta - Z90 * se, "dml_hi": theta + Z90 * se}
 
 
-def player_frame(pid: int, logs: pd.DataFrame, tg: pd.DataFrame, exp: pd.DataFrame, value: pd.Series):
+def player_frame(pid: int, logs: pd.DataFrame, tg: pd.DataFrame, exp: pd.DataFrame):
     """Team-game panel for one player on his main team: his treatment, each teammate's treatment (the
-    network controls), opponent talent and schedule."""
+    network controls) and schedule, plus the opponents' expected share of each game."""
     mine = logs[logs.player_id == pid]
     team_id = mine.team_id.mode().iat[0]
     abbr = mine.loc[mine.team_id == team_id, "team_abbreviation"].iat[0]
@@ -364,20 +406,18 @@ def player_frame(pid: int, logs: pd.DataFrame, tg: pd.DataFrame, exp: pd.DataFra
 
     opp_logs = logs[logs.game_id.isin(games.game_id) & (logs.team_id != team_id)]
     opp_exp = opp_logs.merge(exp[["player_id", "game_id", "exp_min"]], on=["player_id", "game_id"], how="left")
-    opp_talent = (opp_exp.exp_min.fillna(opp_exp["min"]) / 48 * opp_exp.player_id.map(value).fillna(0)) \
-        .groupby(opp_exp.game_id).sum()
-    games["opp_talent"] = games.game_id.map(opp_talent).fillna(0).to_numpy()
+    opp = opp_exp[["game_id", "player_id"]].assign(share=opp_exp.exp_min.fillna(opp_exp["min"]) / 48)
     games["d"] = games.game_id.isin(mine.game_id).astype(int).to_numpy()
     games["t"] = share[pid].to_numpy() if pid in share else 0.0
     games["exp_min"] = exp_any[pid].to_numpy() if pid in exp_any else np.nan
     # controls: his MAX_MATES main teammates individually (deep-bench columns only add noise with ~80 games)
     mates = share.drop(columns=[pid], errors="ignore")
     mates = mates[mates.sum().nlargest(MAX_MATES).index]
-    return games, mates.to_numpy(), abbr, mine
+    return games, mates.to_numpy(), opp, abbr, mine
 
 
-def estimate_player(pid, logs, tg, exp, value) -> dict:
-    games, mates, abbr, mine = player_frame(pid, logs, tg, exp, value)
+def estimate_player(pid, logs, tg, exp, splits: list[CrossFit]) -> dict:
+    games, mates, opp, abbr, mine = player_frame(pid, logs, tg, exp)
     on, off = games[games.d == 1], games[games.d == 0]
     row = {"player_id": pid, "team_abbreviation": abbr, "games_on": len(on), "games_off": len(off),
            "exp_min": float(games.exp_min.mean()),
@@ -387,10 +427,18 @@ def estimate_player(pid, logs, tg, exp, value) -> dict:
     row["naive_on_off"] = row["on_margin"] - row["off_margin"]
     row["identifiable"] = bool(len(on) >= MIN_ON and len(off) >= MIN_OFF and row["exp_min"] >= ROTATION_MIN)
     if row["identifiable"]:
-        x = np.column_stack([mates, games[["opp_talent", *SCHEDULE]].to_numpy(float)])
+        schedule = games[SCHEDULE].to_numpy(float)
+        repeats, unseen = [], []  # unseen: per repeat, each game's opponent talent from the fit that left it out
+        for split in splits:
+            fold = games.game_id.map(split.fold).to_numpy()
+            talent = np.column_stack([opponent_talent(games, opp, value) for value in split.values])
+            repeats.append([(np.column_stack([mates, talent[:, k], schedule]), fold == k)
+                            for k in range(len(split.values))])
+            unseen.append(talent[np.arange(len(games)), fold])
         y = games.margin.to_numpy(float)
-        row |= dml(x, y, games.t.to_numpy(float), SEED)
+        row |= dml(y, games.t.to_numpy(float), repeats)
         scale = 48 / max(on.exp_min.mean(), 1.0)  # availability effect -> per 48 of his expected minutes
+        x = np.column_stack([mates, np.mean(unseen, axis=0), schedule])
         row |= propensity(x, y, games.d.to_numpy(int), scale, np.random.default_rng(SEED + pid % 100_000))
     return row
 
@@ -417,8 +465,9 @@ def season_impact(logs: pd.DataFrame, profiles: pd.DataFrame, n_jobs: int = -1) 
     apm = network_apm(logs, tg).set_index("player_id")
     exp = expected_minutes(logs)
     value = apm.apm
+    splits = cross_fit(logs, tg, n_jobs=n_jobs)
     pids = [p for p in profiles.player_id.astype(int) if p in set(logs.player_id)]
-    rows = Parallel(n_jobs=n_jobs)(delayed(estimate_player)(p, logs, tg, exp, value) for p in pids)
+    rows = Parallel(n_jobs=n_jobs)(delayed(estimate_player)(p, logs, tg, exp, splits) for p in pids)
     out = pd.DataFrame(rows)
     if out.empty:
         return out

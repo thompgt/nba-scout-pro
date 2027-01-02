@@ -88,6 +88,35 @@ def test_player_unseen_in_a_training_fold_gets_a_zero_prior():
     assert prior[0] == 0 and np.allclose(prior[1:], 1)
 
 
+def test_double_ml_scores_no_game_with_controls_that_have_seen_it(monkeypatch):
+    """Opponent talent comes from network values, which are fitted to margins. Changing one game's result must leave
+    the controls of the fold that scores it as they were."""
+    logs, _ = synthetic_league(n_games=100)
+    logs["pts"] = logs.pts.astype(float)
+    player = 1000
+    his = logs[logs.player_id == player].game_id.tolist()
+    logs = logs[~((logs.player_id == player) & logs.game_id.isin(his[2::3]))].reset_index(drop=True)  # some absences
+    profile = pd.DataFrame({"player_id": [player], "player_season_key": "k", "season": "2025-26", "player_name": "x",
+                            "net_rating": 0.0})
+    scored = []
+
+    class Spy(impact.RidgeCV):
+        def predict(self, X):
+            scored.append(X.copy())
+            return super().predict(X)
+
+    monkeypatch.setattr(impact, "RidgeCV", Spy)
+
+    def controls(data):
+        scored.clear()
+        assert impact.season_impact(data, profile, n_jobs=1).identifiable.all()
+        return list(scored)
+
+    before, after = controls(logs), controls(altered(logs, [his[0]]))
+    same = [np.allclose(a, b) for a, b in zip(before, after, strict=True)]
+    assert sum(same) == 2 * impact.DML_REPEATS  # margin and treatment, once per repeat
+
+
 def confounded(n=240, effect=6.0, seed=0):
     """Availability depends on which teammates are available: naive on/off is biased."""
     rng = np.random.default_rng(seed)
@@ -106,7 +135,8 @@ def test_causal_cross_checks_recover_effect():
     ipw = propensity(x, y, d, scale=1.0, rng=np.random.default_rng(1))
     assert abs(ipw["psm_ate"] - 6) < 2.5 and ipw["psm_lo"] < ipw["psm_ate"] < ipw["psm_hi"]
     assert ipw["smd_after"] < ipw["smd_before"]
-    m = dml(x, y, d.astype(float), seed=1)
+    fold = np.random.default_rng(1).permutation(len(y)) % 5
+    m = dml(y, d.astype(float), [[(x, fold == k) for k in range(5)]])
     assert abs(m["dml_theta"] - 6) < 2.5 and m["dml_se"] > 0
 
 
