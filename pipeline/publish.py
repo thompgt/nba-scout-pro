@@ -8,7 +8,8 @@ Security:
 - Connection string only from env (NEON_PIPELINE_DATABASE_URL, falling back to NEON_DATABASE_URL), never logged.
 - TLS is enforced: sslmode is forced to 'require' unless already verify-ca/verify-full.
 - Table names come from a fixed allowlist and column names from the database's own schema; data goes through COPY.
-- Only the latest complete build is published, read at the snapshots its manifest lists; a held build is refused.
+- Only the latest complete build is published, read at the snapshots its manifest lists; a held build is refused
+  unless it was released by name (`python -m pipeline release`).
 - Use a least-privilege writer role (see sql/neon_roles.sql); the app should connect with a read-only role.
 """
 from __future__ import annotations
@@ -143,6 +144,9 @@ def refresh_web() -> None:
 
 def publish(settings: Settings, catalog: Catalog) -> dict[str, int]:
     manifest = publishable_manifest(settings)  # before connecting: a held build never reaches the database
+    if manifest.held_reason:
+        log.warning("build %s broke a quality limit and was released (%s): %s", manifest.build_id,
+                    manifest.released_reason, manifest.held_reason)
     url = neon_url()
     tables = read_build(catalog, manifest)  # also before: no transaction stays open while files are read
     log.info("publishing build %s to %s", manifest.build_id, url.render_as_string(hide_password=True).split("@")[-1])

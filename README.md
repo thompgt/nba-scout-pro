@@ -79,7 +79,7 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
 |---|---|
 | Ingestion | `nba_api`, with retries, timeouts and polite rate limiting |
 | Storage | Parquet (bronze), Apache Iceberg via `pyiceberg` with a SQLite catalog (silver/gold) |
-| Quality | Pandera contracts on silver; dbt tests on gold (uniqueness, relationships, ranges, no look-ahead leakage) |
+| Quality | Pandera contracts on silver; dbt tests on gold (uniqueness, relationships, ranges, no look-ahead leakage); data quality limits that hold a bad build back from publishing |
 | Transform | dbt-core + dbt-duckdb |
 | Serving | Neon Postgres |
 
@@ -92,12 +92,37 @@ nba_api ──► BRONZE  lake/bronze/<endpoint>/season=YYYY-YY/ingested_at=<ts>
 - `player_shot_bins` / `player_shot_zones`: a 2 ft half-court shot grid and zone splits from every field-goal attempt (one `nba_api` call per team per season).
 - `player_archetypes`: K-Means archetypes and 2D PCA coordinates per season, built in Python after dbt. Each cluster gets its own name (clusters are matched one-to-one to archetype profiles; one with no good match gets a plain label such as "Rotation Big"). "3-and-D Wing" is given only to a cluster above the league average in both three-point rate and steals, so a season can have none.
 - `player_archetype_mix`: soft archetypes. A small PyTorch autoencoder per season gives each qualified player a weight on every archetype (summing to 1), e.g. 78% Offensive Engine, 19% Floor General. Archetype profiles start at the K-Means centers and keep their names. The blend explains about 73% of the feature variance against about 58% for the hard label.
-- `player_true_impact`: each player's estimated effect on team margin per 48 minutes, adjusted for teammates and opponents. It is a rating, not a causal estimate. The main estimate is a network adjusted plus-minus: all players in a season are solved jointly from team-game margins and each player's own plus-minus, with shared floor time estimated from minutes. It uses a ridge penalty toward a box-score prior and is split (roughly) into offense and defense. Two experimental per-player cross-checks are stored too: double ML that controls for each main teammate's availability individually, and propensity weighting on the same teammate-by-teammate availability. Both use pre-game expected minutes, which keeps garbage time out, and run only for rotation players. With about 80 games per player they are too noisy to interpret (typical 90% ranges of ±12 to ±14 points per 48), so the web app does not show them.
+- `player_true_impact`: each player's estimated effect on team margin per 48 minutes, adjusted for teammates and opponents. It is a rating, not a causal estimate. The main estimate is a network adjusted plus-minus: all players in a season are solved jointly from team-game margins and each player's own plus-minus, with shared floor time estimated from minutes. It uses a ridge penalty toward a box-score prior, with the penalty's strength chosen by cross-validation grouped by game (the prior is relearned inside each training fold, so it never sees the games being scored), and is split (roughly) into offense and defense. Two experimental per-player cross-checks are stored too: double ML that controls for each main teammate's availability individually, and propensity weighting on the same teammate-by-teammate availability. The opponent-strength control for each game comes from a network refitted without it. Both use pre-game expected minutes, which keeps garbage time out, and run only for rotation players. With about 80 games per player they are too noisy to interpret (typical 90% ranges of ±12 to ±14 points per 48, measured before that refit was added), so the web app does not show them.
 
 ### Builds
-`pipeline evaluate` is the benchmark for the impact model. It fits each rating on earlier games, predicts later ones from pre-game expected minutes, and saves the result in `lake/evaluations/`. On 2025-26 (618 test games) the typical error is 14.8 points of margin for the current model, 15.2 for shrunken plus-minus, 15.5 for average team margin and 17.5 for home court alone. A new model should beat the current one here before replacing it: add it to `RATINGS` in `pipeline/evaluate.py`.
+`pipeline evaluate` is the benchmark for the impact model. It fits each rating on earlier games, predicts later ones from pre-game expected minutes, and saves the result in `lake/evaluations/`. On 2025-26 (618 test games) the typical error is 14.8 points of margin for the current model, 15.2 for shrunken plus-minus, 15.5 for average team margin and 17.5 for home court alone. These figures predate a fix to how the ridge penalty is chosen and have not been rerun. Their test games were never used in fitting, so they are fair for the old version, but the current one may choose a different penalty and score differently. A new model should beat the current one here before replacing it: add it to `RATINGS` in `pipeline/evaluate.py`.
 
-Each gold build gets one build ID and a manifest, `lake/builds/<build_id>.json`: the Iceberg snapshot and row count of every gold table, the silver snapshots they came from, and the MLflow run ID. The manifest is written last, so a build that fails midway leaves none. `publish` sends the latest complete build to Neon, reading exactly the snapshots it lists, and refuses a build marked as held (`held_reason`). A lake built before manifests existed needs one `python -m pipeline gold` before it can publish.
+Each gold build gets one build ID and a manifest, `lake/builds/<build_id>.json`: the Iceberg snapshot and row count of every gold table, the silver snapshots they came from, and the MLflow run ID. The manifest is written last, so a build that fails midway leaves none. `publish` sends the latest complete build to Neon if it is not held (see below), reading exactly the snapshots it lists. A lake built before manifests existed needs one `python -m pipeline gold` before it can publish.
+
+### Data quality limits
+Silver rejects impossible rows outright. Every gold build is then checked, per season, for problems row checks cannot see. A build that breaks any limit is **held**: its manifest records the broken limits in `held_reason`, `publish` refuses it before connecting to the database, and the published data stays as it was.
+
+| Limit | Why |
+|---|---|
+| Season totals, advanced stats, game logs and shots all have rows | The app and models need all four |
+| Shots cover at least 98% of the field-goal attempts in the game logs | Shots are fetched team by team, and an empty answer is skipped without an error. One missing team is about 3.3% |
+| Season-total minutes match the game logs within 5%, plus one full night of games on the high side | Two separate downloads that should agree; a shortfall means missing games or players |
+| At most 1% of games lack exactly two teams in the game logs | The impact model drops such games without an error |
+| At most 1% of team-games have under 235 player-minutes | A team plays 240 without overtime, so less means missing players |
+| At most 1% of player-games have no plus-minus, 1% of players no advanced stats, and 1% of qualified players a missing model input or impact rating | These rows are otherwise dropped without an error |
+| Teams average 80 to 140 points (from 20 team-games) | Season averages since 1996-97 run from about 92 to 116 |
+| Players, games, player-games and shots are no more than 1% below the last good build, and no season has gone | A season only gains data |
+
+None of them needs a minimum amount of data, so the first weeks of a season pass. Game checks leave out the last two days, when the downloads can disagree for normal reasons, and the 1% limits always allow a single case. The limits and their reasons are in `pipeline/quality.py`. They were set from the shape of the data and tested on invented seasons, not yet on a real build. The comparison with the last good build starts with the second build after this check was added.
+
+`publish` prints the limit that was broken and the build ID. Usually the fix is to download again (`python -m pipeline run`): a build that passes replaces the held one. If the data is right after all, release that build by name, then publish:
+
+```bash
+python -m pipeline release --build <build_id> --reason "checked against nba.com"
+python -m pipeline publish
+```
+
+A release covers that one build, which must be the latest. The broken limits, the reason and the time stay in its manifest, and the next build is checked afresh.
 
 ### Database schema
 The Postgres schema is managed with [Alembic](https://alembic.sqlalchemy.org) migrations in `migrations/`. They add `player` and `team` tables and a `publish_log`, link every gold row to a player-season with foreign keys, check values such as percentiles (0-100), index the lookups the app makes, and create an `app` schema for data the application writes. Existing gold tables are converted in place.
@@ -123,6 +148,7 @@ python -m pipeline gold                 # rebuild gold from existing silver (no 
 python -m pipeline evaluate --season 2025-26   # score the impact ratings on games they have not seen
 python -m pipeline sample               # fill an empty local database with an invented season (used by Docker)
 python -m pipeline publish              # republish the latest complete gold build to Neon
+python -m pipeline release --build ID --reason "..."   # let a held build be published (see Data quality limits)
 python -m pipeline pbp --season 2025-26 # play-by-play for finished games (about 1.5 h per season; resumable, --limit N for part)
 python -m pytest                        # offline tests (synthetic data, no network)
 uvx ruff@0.17.8 check .                 # lint (settings in ruff.toml; the legacy Streamlit files are excluded)

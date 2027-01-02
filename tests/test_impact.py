@@ -2,7 +2,9 @@
 planted effect that naive on/off misses."""
 import numpy as np
 import pandas as pd
+from sklearn.model_selection import GroupKFold
 
+from pipeline import impact
 from pipeline.impact import dml, expected_minutes, network_apm, propensity, team_games
 
 
@@ -50,6 +52,71 @@ def test_network_apm_credits_players_not_teammates():
     assert apm[star] > apm[role]  # the network model is not (estimates are shrunk, so compare ranks)
 
 
+def altered(logs, games):
+    """The same season with different results in `games`."""
+    out, rng = logs.copy(), np.random.default_rng(9)
+    hit = out.game_id.isin(games)
+    out.loc[hit, ["plus_minus", "pts"]] = rng.normal(0, 30, (hit.sum(), 2)).round()
+    return out
+
+
+def test_lambda_cv_never_scores_a_game_with_a_prior_that_has_seen_it(monkeypatch):
+    """Changing the results of one fold's games must leave the prior used to score that fold as it was."""
+    logs, _ = synthetic_league(n_games=60)
+    logs["pts"] = logs.pts.astype(float)
+    learned = []
+    box_prior = impact._box_prior
+    monkeypatch.setattr(impact, "_box_prior", lambda *a: learned.append(box_prior(*a)) or learned[-1])
+
+    def priors(data):
+        learned.clear()
+        network_apm(data, team_games(data), split=False)
+        return list(learned)
+
+    tg = team_games(logs)
+    X, y, _, groups = impact._design(logs, tg, {p: i for i, p in enumerate(sorted(logs.player_id.unique()))})
+    before = priors(logs)
+    for _, scored in GroupKFold(5).split(X, y, groups):
+        after = priors(altered(logs, groups[scored]))
+        assert sum(np.allclose(a, b) for a, b in zip(before, after, strict=True)) == 1
+
+
+def test_player_unseen_in_a_training_fold_gets_a_zero_prior():
+    logs, _ = synthetic_league(n_games=60)
+    players = [1, *sorted(logs.player_id.unique())]  # player 1 has no games
+    prior = impact._box_prior(np.ones(len(players)), impact.box_features(logs, players))
+    assert prior[0] == 0 and np.allclose(prior[1:], 1)
+
+
+def test_double_ml_scores_no_game_with_controls_that_have_seen_it(monkeypatch):
+    """Opponent talent comes from network values, which are fitted to margins. Changing one game's result must leave
+    the controls of the fold that scores it as they were."""
+    logs, _ = synthetic_league(n_games=100)
+    logs["pts"] = logs.pts.astype(float)
+    player = 1000
+    his = logs[logs.player_id == player].game_id.tolist()
+    logs = logs[~((logs.player_id == player) & logs.game_id.isin(his[2::3]))].reset_index(drop=True)  # some absences
+    profile = pd.DataFrame({"player_id": [player], "player_season_key": "k", "season": "2025-26", "player_name": "x",
+                            "net_rating": 0.0})
+    scored = []
+
+    class Spy(impact.RidgeCV):
+        def predict(self, X):
+            scored.append(X.copy())
+            return super().predict(X)
+
+    monkeypatch.setattr(impact, "RidgeCV", Spy)
+
+    def controls(data):
+        scored.clear()
+        assert impact.season_impact(data, profile, n_jobs=1).identifiable.all()
+        return list(scored)
+
+    before, after = controls(logs), controls(altered(logs, [his[0]]))
+    same = [np.allclose(a, b) for a, b in zip(before, after, strict=True)]
+    assert sum(same) == 2 * impact.DML_REPEATS  # margin and treatment, once per repeat
+
+
 def confounded(n=240, effect=6.0, seed=0):
     """Availability depends on which teammates are available: naive on/off is biased."""
     rng = np.random.default_rng(seed)
@@ -68,7 +135,8 @@ def test_causal_cross_checks_recover_effect():
     ipw = propensity(x, y, d, scale=1.0, rng=np.random.default_rng(1))
     assert abs(ipw["psm_ate"] - 6) < 2.5 and ipw["psm_lo"] < ipw["psm_ate"] < ipw["psm_hi"]
     assert ipw["smd_after"] < ipw["smd_before"]
-    m = dml(x, y, d.astype(float), seed=1)
+    fold = np.random.default_rng(1).permutation(len(y)) % 5
+    m = dml(y, d.astype(float), [[(x, fold == k) for k in range(5)]])
     assert abs(m["dml_theta"] - 6) < 2.5 and m["dml_se"] > 0
 
 
