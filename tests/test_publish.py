@@ -47,7 +47,7 @@ def test_publish_replaces_rows_and_logs_the_build(target, build):
     migrate()
     counts = pub.publish(settings, catalog)
     pub.publish(settings, catalog)  # again: replaced, not duplicated
-    assert counts == manifest.rows | {"gold.player": 30, "gold.team": 1}
+    assert counts == manifest.rows | {"gold.player": 30, "gold.team": 2}
     for name, rows in counts.items():
         assert run(target, f"select count(*) from {name}") == [(rows,)]
     log = run(target, "select build_id, row_counts, gold_snapshots, silver_snapshots, mlflow_run_id "

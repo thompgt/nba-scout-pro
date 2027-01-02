@@ -40,7 +40,7 @@ def test_bronze_to_gold_iceberg(settings, raw_frames):
     assert set(first.game_id) == {"0022300000"}  # season openers do not carry preseason form
     assert first.pts_l10.isna().all()  # no leakage from the current game
     bins = catalog.load_table("gold.player_shot_bins").scan().to_pandas()
-    assert bins.fga.sum() == 600 - (raw_frames["shots"].LOC_Y > 420).sum()
+    assert bins.fga.sum() == len(raw_frames["shots"]) - (raw_frames["shots"].LOC_Y > 420).sum()
     assert bins.bin_x.between(0, 24).all()
     arch = catalog.load_table("gold.player_archetypes").scan().to_pandas()
     assert len(arch) == 30 and arch.archetype.notna().all()
